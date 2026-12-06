@@ -1,9 +1,13 @@
-﻿import os
+﻿import json
+import os
 import sys
-import json
 import threading
 import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
+
+PORT = int(os.environ["PORT"])
+TODOS_ENDPOINT = os.environ["TODOS_ENDPOINT"].rstrip("/") or "/"
+TODO_MAX_LENGTH = int(os.environ["TODO_MAX_LENGTH"])
 
 todos = [
     {"id": 1, "content": "TODO 1"},
@@ -11,6 +15,7 @@ todos = [
 ]
 next_id = 3
 lock = threading.Lock()
+
 
 class BackendHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
@@ -21,11 +26,9 @@ class BackendHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        path = self.path.split("?")[0].rstrip("/")
-        if not path:
-            path = "/"
+        path = self.path.split("?")[0].rstrip("/") or "/"
 
-        if path in ("/todos", "/"):
+        if path in (TODOS_ENDPOINT, "/"):
             with lock:
                 data = list(todos)
             body = json.dumps(data).encode("utf-8")
@@ -42,11 +45,9 @@ class BackendHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global next_id
-        path = self.path.split("?")[0].rstrip("/")
-        if not path:
-            path = "/"
+        path = self.path.split("?")[0].rstrip("/") or "/"
 
-        if path in ("/todos", "/"):
+        if path in (TODOS_ENDPOINT, "/"):
             content_length = int(self.headers.get("Content-Length", 0))
             raw_body = self.rfile.read(content_length).decode("utf-8")
             content_type = self.headers.get("Content-Type", "")
@@ -60,7 +61,7 @@ class BackendHandler(BaseHTTPRequestHandler):
                     pass
             elif "application/x-www-form-urlencoded" in content_type:
                 parsed = urllib.parse.parse_qs(raw_body)
-                todo_text = (parsed.get("todo", [""])[0] or parsed.get("content", [""])[0])
+                todo_text = parsed.get("todo", [""])[0] or parsed.get("content", [""])[0]
             else:
                 try:
                     payload = json.loads(raw_body)
@@ -75,10 +76,10 @@ class BackendHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"TODO content is required\n")
                 return
 
-            if len(todo_text) > 140:
+            if len(todo_text) > TODO_MAX_LENGTH:
                 self.send_response(400)
                 self.end_headers()
-                self.wfile.write(b"TODO content exceeds 140 characters\n")
+                self.wfile.write(f"TODO content exceeds {TODO_MAX_LENGTH} characters\n".encode("utf-8"))
                 return
 
             with lock:
@@ -110,14 +111,15 @@ class BackendHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         sys.stderr.write("%s - - [%s] %s\n" % (self.address_string(), self.log_date_time_string(), format % args))
 
+
 def main():
-    port = int(os.environ.get("PORT", "3000"))
-    server = HTTPServer(("", port), BackendHandler)
-    print(f"Todo backend started on port {port}", flush=True)
+    server = HTTPServer(("", PORT), BackendHandler)
+    print(f"Todo backend started on port {PORT} (endpoint: {TODOS_ENDPOINT}, max length: {TODO_MAX_LENGTH})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         server.server_close()
+
 
 if __name__ == "__main__":
     main()

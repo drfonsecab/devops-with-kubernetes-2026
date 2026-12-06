@@ -110,7 +110,7 @@ Cada vez que se complete un ejercicio:
 | **2.3** | Keep them separated (Namespace exercises) | /log_output & /ping_pong | [Solución (Tag 2.3)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.3/log_output) | ✅ Completado |
 | **2.4** | Project v0.9 (Namespace project) | /todo_app & /todo_backend | [Solución (Tag 2.4)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.4/todo_app) | ✅ Completado |
 | **2.5** | Documentation and ConfigMaps | /log_output | [Solución (Tag 2.5)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.5/log_output) | ✅ Completado |
-| **2.6** | State storage / ConfigMaps | /log_output | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.6/log_output) | ⏳ Pendiente |
+| **2.6** | The project, step 10 (ConfigMaps) | /todo_app & /todo_backend | [Solución (Tag 2.6)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.6/todo_app) | ✅ Completado |
 | **2.7** | Stateful applications / PostgreSQL | /ping_pong | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.7/ping_pong) | ⏳ Pendiente |
 | **2.8** | Project v1.0 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.8/todo_app) | ⏳ Pendiente |
 | **2.9** | Daily reminder / CronJob | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.9/todo_app) | ⏳ Pendiente |

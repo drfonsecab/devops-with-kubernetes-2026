@@ -1,4 +1,4 @@
-﻿apiVersion: apps/v1
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: todo-app-dep
@@ -21,13 +21,11 @@ spec:
             claimName: todo-pvc
       containers:
         - name: todo-app
-          image: todo-app:2.2
+          image: todo-app:2.6
           imagePullPolicy: IfNotPresent
-          env:
-            - name: PORT
-              value: "3000"
-            - name: BACKEND_URL
-              value: "http://todo-backend-svc:2345/todos"
+          envFrom:
+            - configMapRef:
+                name: todo-app-config
           ports:
             - containerPort: 3000
           volumeMounts:
