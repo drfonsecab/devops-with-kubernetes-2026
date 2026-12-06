@@ -1,34 +1,42 @@
-﻿# Todo App - Course Project
+﻿# Todo App - Course Project (Frontend)
 
-Aplicación principal del curso (Project) desarrollada para **DevOps with Kubernetes 2026**.
+Aplicación web frontend del proyecto principal desarrollada para **DevOps with Kubernetes 2026**, desplegada en el namespace `project`.
 
 ## Funcionamiento
-Servidor HTTP ligero en Python que escucha en el puerto definido por la variable de entorno `PORT` (por defecto `3000`).
-Al inicializarse, muestra exactamente en consola:
-```text
-Server started in port 3000
+- Servidor HTTP en Python que escucha en el puerto `PORT` (`3000`).
+- Descarga y almacena en caché durante 10 minutos una imagen diaria desde `https://picsum.photos/1200` en `/usr/src/app/files/image.jpg`, respaldada por el `PersistentVolume` (`todo-pv`, *cluster-scoped*) y el `PersistentVolumeClaim` (`todo-pvc` en el namespace `project`).
+- Consulta internamente al microservicio `todo-backend` en `http://todo-backend-svc:2345/todos` (dentro del namespace `project`) para renderizar dinámicamente la lista de tareas y permitir la creación de nuevos TODOs.
+
+## Construcción e Importación de Imagen (k3d)
+```bash
+docker build -t todo-app:2.2 .
+k3d image import todo-app:2.2 -c k3s-default
 ```
 
-## Ejecución Local con Docker
+## Despliegue en Kubernetes (Namespace `project`)
+
+### 1. Preparar directorio de persistencia en el nodo y crear el namespace `project`
 ```bash
-docker build -t todo-app:1.2 .
-docker run -p 3000:3000 --rm todo-app:1.2
+docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo
+kubectl apply -f manifests/namespace.yaml
+# O de forma imperativa:
+# kubectl create namespace project
 ```
 
-## Despliegue en Kubernetes (k3d)
-
-### 1. Importar imagen local a k3d
+### 2. Aplicar manifiestos (StorageClass, PV, PVC, Deployment, Service e Ingress)
 ```bash
-k3d image import todo-app:1.2 -c k3s-default
+kubectl apply -f manifests/
 ```
 
-### 2. Despliegue declarativo (Ejercicio 1.4)
+### 3. Monitorear recursos y logs en el namespace `project`
 ```bash
-kubectl apply -f manifests/deployment.yaml
+kubectl get all,ing,pvc -n project
+kubectl get pv
+kubectl logs -f -l app=todo-app -n project
 ```
 
-### 3. Verificar pods y logs
+### 4. Probar aplicación vía Ingress
 ```bash
-kubectl get pods -l app=todo-app
-kubectl logs -f -l app=todo-app
+curl http://localhost:8081/
+curl -I http://localhost:8081/image.jpg
 ```

@@ -108,7 +108,7 @@ Cada vez que se complete un ejercicio:
 | **2.1** | Connecting pods | /log_output & /ping_pong | [Solución (Tag 2.1)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.1/log_output) | ✅ Completado |
 | **2.2** | Project v0.8 | /todo_app | [Solución (Tag 2.2)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.2/todo_app) | ✅ Completado |
 | **2.3** | Keep them separated (Namespace exercises) | /log_output & /ping_pong | [Solución (Tag 2.3)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.3/log_output) | ✅ Completado |
-| **2.4** | Project v0.9 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.4/todo_app) | ⏳ Pendiente |
+| **2.4** | Project v0.9 (Namespace project) | /todo_app & /todo_backend | [Solución (Tag 2.4)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.4/todo_app) | ✅ Completado |
 | **2.5** | Documentation & setup | Documentación | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.5/) | ⏳ Pendiente |
 | **2.6** | State storage / ConfigMaps | /log_output | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.6/log_output) | ⏳ Pendiente |
 | **2.7** | Stateful applications / PostgreSQL | /ping_pong | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.7/ping_pong) | ⏳ Pendiente |

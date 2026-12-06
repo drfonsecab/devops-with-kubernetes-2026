@@ -2,17 +2,13 @@
 kind: Ingress
 metadata:
   name: todo-app-ingress
+  namespace: project
+  annotations:
+    traefik.ingress.kubernetes.io/router.priority: "16"
 spec:
   rules:
     - http:
         paths:
-          - path: /todos
-            pathType: Prefix
-            backend:
-              service:
-                name: todo-backend-svc
-                port:
-                  number: 2345
           - path: /
             pathType: Prefix
             backend:

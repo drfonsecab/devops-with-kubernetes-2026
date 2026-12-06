@@ -2,6 +2,7 @@
 kind: Deployment
 metadata:
   name: todo-backend-dep
+  namespace: project
   labels:
     app: todo-backend
 spec:
