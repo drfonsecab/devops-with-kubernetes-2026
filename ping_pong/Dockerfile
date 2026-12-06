@@ -1,11 +1,11 @@
 ﻿FROM python:3.11-slim
 
-ENV PORT=3000
 ENV PYTHONUNBUFFERED=1
 WORKDIR /usr/src/app
 
-COPY app.py .
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-EXPOSE 3000
+COPY app.py .
 
 CMD ["python", "app.py"]

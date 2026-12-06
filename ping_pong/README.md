@@ -1,37 +1,35 @@
-﻿# Ping-Pong Application
+# Ping-Pong Application
 
-Aplicación contadora de peticiones HTTP desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
+Aplicación contadora de peticiones HTTP con persistencia en PostgreSQL desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
 
 ## Funcionamiento
-- Mantiene un contador de solicitudes en memoria que inicia en `0`.
-- `GET /pingpong`: Responde en texto plano `pong <contador>` e incrementa el contador en `1`.
-- `GET /pings`: Devuelve el valor actual del contador sin incrementarlo (consumido internamente por `log-output` a través de `http://ping-pong-svc:2345/pings` dentro del namespace `exercises`).
+- Al iniciar, inicializa automáticamente la tabla `counter (id INT PRIMARY KEY, count INT NOT NULL)` en PostgreSQL con mecanismo de reintento.
+- `GET /pingpong`: Incrementa de forma atómica el contador en PostgreSQL (`UPDATE counter SET count = count + 1 WHERE id = 1 RETURNING count`) y responde en texto plano `pong <count>`.
+- `GET /pings`: Consulta y devuelve el valor actual del contador desde PostgreSQL (consumido internamente por `log_output` en `http://ping-pong-svc:2345/pings`).
+
+## Arquitectura y Manifiestos (Namespace `exercises`)
+- **`manifests/postgres-secret.yaml`**: `Secret` (`postgres-secret`) con `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`.
+- **`manifests/configmap.yaml`**: `ConfigMap` (`ping-pong-config`) con `PORT`, `POSTGRES_HOST` (`ping-pong-postgres-svc`) y `POSTGRES_PORT` (`5432`).
+- **`manifests/postgres-statefulset.yaml`**: Headless `Service` (`ping-pong-postgres-svc`, `clusterIP: None`) y `StatefulSet` (`ping-pong-postgres-stset`, `postgres:16-alpine`, `replicas: 1`) con `volumeClaimTemplates` usando `storageClassName: local-path` (`100Mi`) y `PGDATA=/var/lib/postgresql/data/pgdata`.
+- **`manifests/deployment.yaml`** y **`manifests/service.yaml`**: Despliegue de `ping-pong:2.7` inyectando variables vía `envFrom` (`configMapRef` + `secretRef`).
 
 ## Construcción e Importación de Imagen (k3d)
 ```bash
-docker build -t ping-pong:2.1 .
-k3d image import ping-pong:2.1 -c k3s-default
+docker build -t ping-pong:2.7 .
+k3d image import ping-pong:2.7 -c k3s-default
 ```
 
-## Despliegue en Kubernetes (Namespace `exercises`)
-
-### 1. Asegurar que exista el namespace `exercises`
-```bash
-kubectl create namespace exercises --dry-run=client -o yaml | kubectl apply -f -
-```
-
-### 2. Aplicar manifiestos (Deployment y Service)
+## Despliegue y Verificación (Namespace `exercises`)
 ```bash
 kubectl apply -f manifests/
-```
+kubectl get all,sts,pvc,cm,secret -n exercises
 
-### 3. Verificar recursos y logs en el namespace `exercises`
-```bash
-kubectl get all,ing -n exercises
-kubectl logs -f -l app=ping-pong -n exercises
-```
+# Verificar conectividad a PostgreSQL
+kubectl exec ping-pong-postgres-stset-0 -n exercises -- psql -U postgres -d pingpong -c "SELECT * FROM counter;"
 
-### 4. Probar endpoint vía Ingress (compartido con `log_output`)
-```bash
+# Probar persistencia tras reinicio de pods
+curl http://localhost:8081/pingpong
+kubectl delete pod -l app=ping-pong -n exercises
+kubectl delete pod ping-pong-postgres-stset-0 -n exercises
 curl http://localhost:8081/pingpong
 ```
