@@ -10,3 +10,4 @@ data:
   POSTGRES_HOST: "todo-postgres-svc"
   POSTGRES_PORT: "5432"
   POSTGRES_DB: "todos"
+  WIKI_RANDOM_URL: "https://en.wikipedia.org/wiki/Special:Random"
