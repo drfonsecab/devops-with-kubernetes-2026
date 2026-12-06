@@ -1,10 +1,18 @@
 import json
+import logging
 import os
 import sys
 import time
 import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import psycopg2
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+    stream=sys.stdout,
+)
+logger = logging.getLogger("todo_backend")
 
 PORT = int(os.environ["PORT"])
 TODOS_ENDPOINT = os.environ["TODOS_ENDPOINT"].rstrip("/") or "/"
@@ -40,10 +48,10 @@ def init_db():
                         );
                         """
                     )
-            print("Todos database initialized successfully.", flush=True)
+            logger.info("Todos database initialized successfully.")
             return
         except Exception as e:
-            print(f"Database init attempt {attempt}/30 failed: {e}", flush=True)
+            logger.warning("Database init attempt %d/30 failed: %s", attempt, e)
             time.sleep(2)
     raise RuntimeError("Could not initialize PostgreSQL todos database after 30 attempts")
 
@@ -68,12 +76,22 @@ def create_todo(content):
 
 
 class BackendHandler(BaseHTTPRequestHandler):
+    def _send_json(self, status_code, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
+        logger.info("REQUEST method=OPTIONS path=%s status=204", self.path)
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/") or "/"
@@ -81,22 +99,15 @@ class BackendHandler(BaseHTTPRequestHandler):
         if path in (TODOS_ENDPOINT, "/"):
             try:
                 data = list_todos()
-                body = json.dumps(data).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(body)
+                self._send_json(200, data)
+                logger.info("REQUEST method=GET path=%s status=200 count=%d", self.path, len(data))
             except Exception as e:
-                print(f"Error listing todos from DB: {e}", flush=True)
-                self.send_response(500)
-                self.end_headers()
-                self.wfile.write(b"Database error\n")
+                logger.error("REQUEST method=GET path=%s status=500 error=%s", self.path, e)
+                self._send_json(500, {"error": "Database error"})
             return
 
-        self.send_response(404)
-        self.end_headers()
+        self._send_json(404, {"error": "Not found"})
+        logger.warning("REQUEST method=GET path=%s status=404", self.path)
 
     def do_POST(self):
         path = self.path.split("?")[0].rstrip("/") or "/"
@@ -124,28 +135,46 @@ class BackendHandler(BaseHTTPRequestHandler):
                     todo_text = raw_body.strip()
 
             todo_text = todo_text.strip()
+
             if not todo_text:
-                self.send_response(400)
-                self.end_headers()
-                self.wfile.write(b"TODO content is required\n")
+                logger.warning(
+                    'REQUEST method=POST path=%s status=400 Rejected todo (empty content): ""',
+                    self.path,
+                )
+                self._send_json(400, {"error": "TODO content is required"})
                 return
 
             if len(todo_text) > TODO_MAX_LENGTH:
-                self.send_response(400)
-                self.end_headers()
-                self.wfile.write(f"TODO content exceeds {TODO_MAX_LENGTH} characters\n".encode("utf-8"))
+                logger.warning(
+                    'REQUEST method=POST path=%s status=400 Rejected todo (length=%d > max=%d): "%s"',
+                    self.path,
+                    len(todo_text),
+                    TODO_MAX_LENGTH,
+                    todo_text,
+                )
+                self._send_json(
+                    400,
+                    {
+                        "error": f"TODO content exceeds maximum length of {TODO_MAX_LENGTH} characters",
+                        "length": len(todo_text),
+                        "max_length": TODO_MAX_LENGTH,
+                    },
+                )
                 return
 
             try:
                 new_todo = create_todo(todo_text)
             except Exception as e:
-                print(f"Error inserting todo into DB: {e}", flush=True)
-                self.send_response(500)
-                self.end_headers()
-                self.wfile.write(b"Database error\n")
+                logger.error("REQUEST method=POST path=%s status=500 error=%s", self.path, e)
+                self._send_json(500, {"error": "Database error"})
                 return
 
-            print(f"Added new todo to PostgreSQL: {new_todo}", flush=True)
+            logger.info(
+                'REQUEST method=POST path=%s status=201 Created todo id=%d content="%s"',
+                self.path,
+                new_todo["id"],
+                new_todo["content"],
+            )
 
             accept = self.headers.get("Accept", "")
             if "text/html" in accept and "application/json" not in accept:
@@ -154,26 +183,28 @@ class BackendHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
 
-            body = json.dumps(new_todo).encode("utf-8")
-            self.send_response(201)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_json(201, new_todo)
             return
 
-        self.send_response(404)
-        self.end_headers()
+        self._send_json(404, {"error": "Not found"})
+        logger.warning("REQUEST method=POST path=%s status=404", self.path)
 
     def log_message(self, format, *args):
-        sys.stderr.write("%s - - [%s] %s\n" % (self.address_string(), self.log_date_time_string(), format % args))
+        # Handled explicitly via structured logger in do_GET / do_POST / do_OPTIONS
+        pass
 
 
 def main():
     init_db()
     server = HTTPServer(("", PORT), BackendHandler)
-    print(f"Todo backend started on port {PORT} (DB: {POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB})", flush=True)
+    logger.info(
+        "Todo backend started on port %d (DB: %s:%d/%s, max_length=%d)",
+        PORT,
+        POSTGRES_HOST,
+        POSTGRES_PORT,
+        POSTGRES_DB,
+        TODO_MAX_LENGTH,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

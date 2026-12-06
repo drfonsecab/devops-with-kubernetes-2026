@@ -114,7 +114,7 @@ Cada vez que se complete un ejercicio:
 | **2.7** | Stateful applications (PostgreSQL) | /ping_pong | [Solución (Tag 2.7)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.7/ping_pong) | ✅ Completado |
 | **2.8** | The project, step 11 (PostgreSQL) | /todo_backend & /todo_app | [Solución (Tag 2.8)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.8/todo_backend) | ✅ Completado |
 | **2.9** | The project, step 12 (Wikipedia CronJob) | /todo_backend | [Solución (Tag 2.9)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.9/todo_backend) | ✅ Completado |
-| **2.10** | Project v1.1 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.10/todo_app) | ⏳ Pendiente |
+| **2.10** | The project, step 13 (Monitoring + Logging) | /todo_backend & /monitoring | [Solución (Tag 2.10)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/2.10/todo_backend) | ✅ Completado |
 
 ---
 

@@ -1,10 +1,16 @@
 # Todo Backend Service
 
-Microservicio backend REST del proyecto principal con persistencia en PostgreSQL y generación periódica de tareas desde Wikipedia desarrollado para **DevOps with Kubernetes 2026**, desplegado en el namespace `project`.
+Microservicio backend REST del proyecto principal con persistencia en PostgreSQL, generación periódica de tareas desde Wikipedia y request logging estructurado hacia Loki/Grafana, desarrollado para **DevOps with Kubernetes 2026** en el namespace `project`.
 
-## Endpoints
+## Endpoints y Validación
 - `GET <TODOS_ENDPOINT>` (`/todos`): Consulta la tabla `todos` en PostgreSQL ordenada por `id ASC` y devuelve la lista en formato JSON (`200 OK`).
-- `POST <TODOS_ENDPOINT>` (`/todos`): Valida que la tarea no exceda `TODO_MAX_LENGTH` caracteres, la inserta en PostgreSQL y responde `201 Created` (acepta payloads `application/json` y `application/x-www-form-urlencoded`).
+- `POST <TODOS_ENDPOINT>` (`/todos`):
+  - Valida estrictamente que el contenido no esté vacío y no exceda `TODO_MAX_LENGTH` (`140`) caracteres.
+  - Si supera los 140 caracteres (o está vacío), **bloquea** la petición devolviendo HTTP `400 Bad Request` con payload JSON (`{"error": "...", "length": N, "max_length": 140}`) sin insertar en PostgreSQL y emite un log `WARNING` hacia `stdout`:
+    ```text
+    2026-12-06 22:26:45,129 WARNING REQUEST method=POST path=/todos status=400 Rejected todo (length=171 > max=140): "<contenido>"
+    ```
+  - Si es válido, inserta en PostgreSQL, emite un log `INFO` con el `id` y contenido guardado, y responde `201 Created`.
 
 ## Arquitectura y Configuración (Namespace `project`)
 - **`manifests/todo-db-secret.yaml`**: `Secret` (`todo-db-secret`) con `POSTGRES_USER` y `POSTGRES_PASSWORD`.
@@ -20,27 +26,30 @@ Microservicio backend REST del proyecto principal con persistencia en PostgreSQL
 | `POSTGRES_DB` | `todos` | Nombre de la base de datos |
 | `WIKI_RANDOM_URL` | `https://en.wikipedia.org/wiki/Special:Random` | Endpoint aleatorio de Wikipedia usado por el CronJob |
 
-- **`manifests/postgres-statefulset.yaml`**: Headless `Service` (`todo-postgres-svc`, `clusterIP: None`) y `StatefulSet` (`todo-postgres-stset`, `postgres:16-alpine`, `replicas: 1`) con `volumeClaimTemplates` usando `storageClassName: local-path` (`100Mi`) y `PGDATA=/var/lib/postgresql/data/pgdata`.
-- **`manifests/cronjob.yaml`**: `CronJob` (`wiki-todo-cronjob`, `schedule: "0 * * * *"`) usando `curlimages/curl:latest` que cada hora consulta `WIKI_RANDOM_URL` con header `User-Agent`, extrae la URL de redirección y envía un `POST` a `TODO_BACKEND_URL` (desde `todo-app-config`) creando un TODO con formato `Read <URL>`.
+- **`manifests/postgres-statefulset.yaml`**: Headless `Service` (`todo-postgres-svc`) y `StatefulSet` (`todo-postgres-stset`, `postgres:16-alpine`, `storageClassName: local-path`, `100Mi`).
+- **`manifests/cronjob.yaml`**: `CronJob` (`wiki-todo-cronjob`, `schedule: "0 * * * *"`) que crea un TODO `Read <URL>` cada hora desde Wikipedia.
 
 ## Construcción e Importación de Imagen (k3d)
 ```bash
-docker build -t todo-backend:2.8 .
-k3d image import todo-backend:2.8 -c k3s-default
+docker build -t todo-backend:2.10 .
+k3d image import todo-backend:2.10 -c k3s-default
 ```
 
-## Despliegue y Verificación (Namespace `project`)
+## Despliegue y Pruebas de Validación / Monitoreo
 ```bash
 kubectl apply -f manifests/
-kubectl get all,sts,pvc,cm,secret,cronjob -n project
-kubectl logs -f -l app=todo-backend -n project
+kubectl rollout status deployment/todo-backend-dep -n project
 
-# Disparar una ejecución manual inmediata del CronJob de Wikipedia
-kubectl create job --from=cronjob/wiki-todo-cronjob test-wiki-todo -n project
-kubectl wait --for=condition=complete job/test-wiki-todo -n project --timeout=90s
-kubectl logs job/test-wiki-todo -n project
-kubectl delete job test-wiki-todo -n project
+# Todo válido (HTTP 201)
+curl -i -X POST http://localhost:8081/todos --data-urlencode "todo=Monitor logs in Grafana Loki"
 
-# Verificar tareas almacenadas en PostgreSQL
-curl http://localhost:8081/todos
+# Todo > 140 caracteres (HTTP 400 bloqueado y registrado en logs)
+curl -i -X POST http://localhost:8081/todos --data-urlencode "todo=$(python -c 'print(\"A\"*150)')"
+
+# Revisar logs en Kubernetes
+kubectl logs deployment/todo-backend-dep -n project
 ```
+
+En Grafana (`kubectl port-forward --namespace monitoring svc/grafana 3000:80` -> Explore -> Datasource **Loki**):
+- `{namespace="project"}`
+- `{namespace="project"} |= "Rejected"`
