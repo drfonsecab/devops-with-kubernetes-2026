@@ -1,7 +1,8 @@
-﻿import os
+import json
+import os
 import sys
-import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import threading
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import psycopg2
 
 PORT = int(os.environ["PORT"])
@@ -11,48 +12,67 @@ POSTGRES_DB = os.environ["POSTGRES_DB"]
 POSTGRES_USER = os.environ["POSTGRES_USER"]
 POSTGRES_PASSWORD = os.environ["POSTGRES_PASSWORD"]
 
+db_init_lock = threading.Lock()
+db_initialized = False
 
-def get_connection():
+
+def get_connection(timeout=2):
     return psycopg2.connect(
         host=POSTGRES_HOST,
         port=POSTGRES_PORT,
         dbname=POSTGRES_DB,
         user=POSTGRES_USER,
         password=POSTGRES_PASSWORD,
-        connect_timeout=5,
+        connect_timeout=timeout,
     )
 
 
-def init_db():
-    for attempt in range(1, 31):
-        try:
-            with get_connection() as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        CREATE TABLE IF NOT EXISTS counter (
-                            id INT PRIMARY KEY,
-                            count INT NOT NULL
-                        );
-                        """
-                    )
-                    cur.execute(
-                        """
-                        INSERT INTO counter (id, count)
-                        VALUES (1, 0)
-                        ON CONFLICT (id) DO NOTHING;
-                        """
-                    )
-            print("Database initialized successfully.", flush=True)
+def ensure_db_initialized(timeout=2):
+    global db_initialized
+    if db_initialized:
+        return
+    with db_init_lock:
+        if db_initialized:
             return
-        except Exception as e:
-            print(f"Database init attempt {attempt}/30 failed: {e}", flush=True)
-            time.sleep(2)
-    raise RuntimeError("Could not initialize PostgreSQL database after 30 attempts")
+        with get_connection(timeout=timeout) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS counter (
+                        id INT PRIMARY KEY,
+                        count INT NOT NULL
+                    );
+                    """
+                )
+                cur.execute(
+                    """
+                    INSERT INTO counter (id, count)
+                    VALUES (1, 0)
+                    ON CONFLICT (id) DO NOTHING;
+                    """
+                )
+        db_initialized = True
+        print("Database initialized successfully.", flush=True)
+
+
+def check_db_health():
+    global db_initialized
+    try:
+        with get_connection(timeout=2) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1;")
+                cur.fetchone()
+        ensure_db_initialized(timeout=2)
+        return True
+    except Exception as e:
+        db_initialized = False
+        print(f"Health check DB error: {e}", flush=True)
+        return False
 
 
 def get_count():
-    with get_connection() as conn:
+    ensure_db_initialized(timeout=3)
+    with get_connection(timeout=3) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT count FROM counter WHERE id = 1;")
             row = cur.fetchone()
@@ -60,7 +80,8 @@ def get_count():
 
 
 def increment_and_get_count():
-    with get_connection() as conn:
+    ensure_db_initialized(timeout=3)
+    with get_connection(timeout=3) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE counter SET count = count + 1 WHERE id = 1 RETURNING count;"
@@ -72,6 +93,19 @@ def increment_and_get_count():
 class PingPongHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/") or "/"
+
+        if path == "/healthz":
+            if check_db_health():
+                body = json.dumps({"status": "ok"}).encode("utf-8")
+                self.send_response(200)
+            else:
+                body = json.dumps({"status": "unhealthy"}).encode("utf-8")
+                self.send_response(500)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
 
         if path == "/pings":
             try:
@@ -109,6 +143,8 @@ class PingPongHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def log_message(self, format, *args):
+        if "/healthz" in (args[0] if args else ""):
+            return
         sys.stderr.write(
             "%s - - [%s] %s\n"
             % (self.address_string(), self.log_date_time_string(), format % args)
@@ -116,9 +152,16 @@ class PingPongHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    init_db()
-    server = HTTPServer(("", PORT), PingPongHandler)
-    print(f"PingPong server started on port {PORT} (DB: {POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB})", flush=True)
+    try:
+        ensure_db_initialized(timeout=2)
+    except Exception as e:
+        print(f"Initial DB connection deferred (will retry lazily): {e}", flush=True)
+
+    server = ThreadingHTTPServer(("", PORT), PingPongHandler)
+    print(
+        f"PingPong server started on port {PORT} (DB: {POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB})",
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

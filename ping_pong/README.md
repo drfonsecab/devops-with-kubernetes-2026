@@ -1,35 +1,31 @@
 # Ping-Pong Application
 
-Aplicación contadora de peticiones HTTP con persistencia en PostgreSQL desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
+Aplicación contadora de peticiones HTTP con persistencia en PostgreSQL y `readinessProbe` desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
 
 ## Funcionamiento
-- Al iniciar, inicializa automáticamente la tabla `counter (id INT PRIMARY KEY, count INT NOT NULL)` en PostgreSQL con mecanismo de reintento.
-- `GET /pingpong`: Incrementa de forma atómica el contador en PostgreSQL (`UPDATE counter SET count = count + 1 WHERE id = 1 RETURNING count`) y responde en texto plano `pong <count>`.
-- `GET /pings`: Consulta y devuelve el valor actual del contador desde PostgreSQL (consumido internamente por `log_output` en `http://ping-pong-svc:2345/pings`).
+- Arranca de forma no bloqueante (sin `CrashLoopBackOff` si PostgreSQL aún no está disponible) e inicializa la tabla `counter (id INT PRIMARY KEY, count INT NOT NULL)` de forma perezosa.
+- `GET /healthz`: Ejecuta `SELECT 1` contra PostgreSQL. Devuelve `200 OK` (`{"status": "ok"}`) solo cuando la BD responde y `500 Internal Server Error` (`{"status": "unhealthy"}`) si no hay conexión.
+- `GET /pingpong`: Incrementa de forma atómica el contador en PostgreSQL y responde `pong <count>`.
+- `GET /pings`: Lee y devuelve el contador actual desde PostgreSQL (consumido por `log_output`).
 
-## Arquitectura y Manifiestos (Namespace `exercises`)
-- **`manifests/postgres-secret.yaml`**: `Secret` (`postgres-secret`) con `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`.
-- **`manifests/configmap.yaml`**: `ConfigMap` (`ping-pong-config`) con `PORT`, `POSTGRES_HOST` (`ping-pong-postgres-svc`) y `POSTGRES_PORT` (`5432`).
-- **`manifests/postgres-statefulset.yaml`**: Headless `Service` (`ping-pong-postgres-svc`, `clusterIP: None`) y `StatefulSet` (`ping-pong-postgres-stset`, `postgres:16-alpine`, `replicas: 1`) con `volumeClaimTemplates` usando `storageClassName: local-path` (`100Mi`) y `PGDATA=/var/lib/postgresql/data/pgdata`.
-- **`manifests/deployment.yaml`** y **`manifests/service.yaml`**: Despliegue de `ping-pong:2.7` inyectando variables vía `envFrom` (`configMapRef` + `secretRef`).
+## Probes y Manifiestos (Namespace `exercises`)
+- **`readinessProbe`** en `manifests/deployment.yaml`: `httpGet` a `/healthz` en el puerto `3000` (`initialDelaySeconds: 5`, `periodSeconds: 5`). Sin PostgreSQL, el pod pasa automáticamente a `0/1 Running` con `0` reinicios y vuelve a `1/1 Running` al restaurar la BD.
 
 ## Construcción e Importación de Imagen (k3d)
 ```bash
-docker build -t ping-pong:2.7 .
-k3d image import ping-pong:2.7 -c k3s-default
+docker build -t ping-pong:4.1 .
+k3d image import ping-pong:4.1 -c k3s-default
 ```
 
-## Despliegue y Verificación (Namespace `exercises`)
+## Despliegue y Prueba de Readiness (Namespace `exercises`)
 ```bash
 kubectl apply -f manifests/
-kubectl get all,sts,pvc,cm,secret -n exercises
+kubectl get po -n exercises
 
-# Verificar conectividad a PostgreSQL
-kubectl exec ping-pong-postgres-stset-0 -n exercises -- psql -U postgres -d pingpong -c "SELECT * FROM counter;"
+# Prueba sin BD -> con BD
+kubectl delete statefulset ping-pong-postgres-stset -n exercises
+kubectl get po -n exercises   # ping-pong-dep: 0/1 Running, log-output-dep: 1/2 Running
 
-# Probar persistencia tras reinicio de pods
-curl http://localhost:8081/pingpong
-kubectl delete pod -l app=ping-pong -n exercises
-kubectl delete pod ping-pong-postgres-stset-0 -n exercises
-curl http://localhost:8081/pingpong
+kubectl apply -f manifests/postgres-statefulset.yaml
+kubectl get po -n exercises   # ping-pong-dep: 1/1 Running, log-output-dep: 2/2 Running
 ```

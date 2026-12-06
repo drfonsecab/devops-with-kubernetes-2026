@@ -139,7 +139,7 @@ Cada vez que se complete un ejercicio:
 
 | Ejercicio | Descripción / Tema | Aplicación | Enlace a Release / Tag | Estado |
 | :---: | :--- | :--- | :--- | :---: |
-| **4.1** | Readiness & Liveness probes | /log_output & /ping_pong | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.1/log_output) | ⏳ Pendiente |
+| **4.1** | Readiness probe | /log_output & /ping_pong | [Solución (Tag 4.1)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.1/log_output) | ✅ Completado |
 | **4.2** | Project health checks | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.2/todo_app) | ⏳ Pendiente |
 | **4.3** | Prometheus & monitoring | Monitoreo | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.3/) | ⏳ Pendiente |
 | **4.4** | Progressive delivery (Canary) | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.4/todo_app) | ⏳ Pendiente |

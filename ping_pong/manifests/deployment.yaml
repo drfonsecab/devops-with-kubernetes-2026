@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: ping-pong:2.7
+          image: ping-pong:4.1
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
@@ -26,3 +26,9 @@ spec:
                 name: postgres-secret
           ports:
             - containerPort: 3000
+          readinessProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            httpGet:
+              path: /healthz
+              port: 3000

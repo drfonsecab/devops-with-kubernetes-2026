@@ -1,6 +1,6 @@
-﻿import os
+import os
 import urllib.request
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 LOG_FILE_PATH = os.environ["LOG_FILE_PATH"]
 INFORMATION_FILE_PATH = os.environ["INFORMATION_FILE_PATH"]
@@ -10,6 +10,31 @@ MESSAGE = os.environ.get("MESSAGE", "")
 
 class LogReaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        path = self.path.split("?")[0].rstrip("/") or "/"
+
+        if path == "/healthz":
+            try:
+                req = urllib.request.Request(PING_PONG_URL, headers={"User-Agent": "log-reader-healthz"})
+                with urllib.request.urlopen(req, timeout=2) as resp:
+                    if resp.status == 200:
+                        body = b"ok\n"
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/plain; charset=utf-8")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+            except Exception as e:
+                print(f"Healthz check failed reaching {PING_PONG_URL}: {e}", flush=True)
+
+            body = b"unhealthy\n"
+            self.send_response(500)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         file_content = ""
         if os.path.exists(INFORMATION_FILE_PATH):
             try:
@@ -32,7 +57,7 @@ class LogReaderHandler(BaseHTTPRequestHandler):
         pongs = 0
         try:
             req = urllib.request.Request(PING_PONG_URL, headers={"User-Agent": "log-reader"})
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=3) as resp:
                 data = resp.read().decode("utf-8").strip()
                 if data.isdigit():
                     pongs = int(data)
@@ -61,7 +86,7 @@ class LogReaderHandler(BaseHTTPRequestHandler):
 
 def main():
     port = int(os.environ["PORT"])
-    server = HTTPServer(("", port), LogReaderHandler)
+    server = ThreadingHTTPServer(("", port), LogReaderHandler)
     print(f"Log reader HTTP server started on port {port} (connecting to {PING_PONG_URL})", flush=True)
     server.serve_forever()
 
