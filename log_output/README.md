@@ -1,33 +1,45 @@
 ﻿# Log Output Application
 
-Aplicación de registro en tiempo real desarrollada para el curso **DevOps with Kubernetes 2026**.
+Aplicación multi-contenedor (`log-writer` y `log-reader`) desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
 
 ## Funcionamiento
-Al arrancar, genera un identificador único aleatorio (`UUIDv4`) en memoria y cada 5 segundos imprime en consola la marca de tiempo en formato ISO 8601 UTC junto al UUID:
-```text
-2026-11-10T12:15:17.705Z: 8523ecb1-c716-4cb6-a044-b9e83bb98e43
+- **`log-writer`**: Genera un identificador único (`UUIDv4`) al iniciar y cada 5 segundos escribe `<ISO-8601-UTC>: <UUID>` en un volumen compartido `emptyDir` (`/usr/src/app/files/log.txt`).
+- **`log-reader`**: Servidor HTTP en el puerto `3000` que lee el archivo compartido y consulta internamente por HTTP a `http://ping-pong-svc:2345/pings` (dentro del mismo namespace `exercises`) para devolver:
+  ```text
+  2026-12-06T21:33:14.259Z: e200d9aa-4a9d-404f-bcf1-06e5b725833c.
+  Ping / Pongs: 2
+  ```
+
+## Construcción e Importación de Imágenes (k3d)
+```bash
+docker build -t log-writer:1.10 ./writer
+docker build -t log-reader:2.1 ./reader
+k3d image import log-writer:1.10 log-reader:2.1 -c k3s-default
 ```
 
-## Ejecución Local con Docker
+## Despliegue en Kubernetes (Namespace `exercises`)
+
+### 1. Crear el namespace `exercises`
 ```bash
-docker build -t log-output:1.1 .
-docker run --rm log-output:1.1
+kubectl apply -f manifests/namespace.yaml
+# O de forma imperativa:
+# kubectl create namespace exercises
 ```
 
-## Despliegue en Kubernetes (k3d)
-
-### 1. Importar imagen local a k3d
+### 2. Aplicar manifiestos (Deployment, Service e Ingress compartido)
 ```bash
-k3d image import log-output:1.1 -c k3s-default
+kubectl apply -f manifests/
 ```
 
-### 2. Despliegue declarativo (Ejercicio 1.3)
+### 3. Verificar recursos y logs en el namespace `exercises`
 ```bash
-kubectl apply -f manifests/deployment.yaml
+kubectl get all,ing -n exercises
+kubectl logs -f -l app=log-output -c log-writer -n exercises
+kubectl logs -f -l app=log-output -c log-reader -n exercises
 ```
 
-### 3. Verificar pods y logs
+### 4. Probar endpoints vía Ingress
 ```bash
-kubectl get pods -l app=log-output
-kubectl logs -f -l app=log-output
+curl http://localhost:8081/
+curl http://localhost:8081/pingpong
 ```
