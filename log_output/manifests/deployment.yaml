@@ -1,4 +1,4 @@
-﻿apiVersion: apps/v1
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: log-output-dep
@@ -18,6 +18,12 @@ spec:
       volumes:
         - name: shared-logs
           emptyDir: {}
+        - name: config-volume
+          configMap:
+            name: log-output-config
+            items:
+              - key: information.txt
+                path: information.txt
       containers:
         - name: log-writer
           image: log-writer:1.10
@@ -26,13 +32,27 @@ spec:
             - name: shared-logs
               mountPath: /usr/src/app/files
         - name: log-reader
-          image: log-reader:2.1
+          image: log-reader:2.5
           imagePullPolicy: IfNotPresent
           env:
+            - name: PORT
+              value: "3000"
+            - name: LOG_FILE_PATH
+              value: "/usr/src/app/files/log.txt"
+            - name: INFORMATION_FILE_PATH
+              value: "/etc/config/information.txt"
             - name: PING_PONG_URL
               value: "http://ping-pong-svc:2345/pings"
+            - name: MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: log-output-config
+                  key: MESSAGE
           ports:
             - containerPort: 3000
           volumeMounts:
             - name: shared-logs
               mountPath: /usr/src/app/files
+            - name: config-volume
+              mountPath: /etc/config
+              readOnly: true

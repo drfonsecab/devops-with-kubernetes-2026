@@ -1,17 +1,27 @@
 ﻿import os
-import sys
 import urllib.request
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
-LOG_PATH = "/usr/src/app/files/log.txt"
-PING_PONG_URL = os.environ.get("PING_PONG_URL", "http://ping-pong-svc:2345/pings")
+LOG_FILE_PATH = os.environ["LOG_FILE_PATH"]
+INFORMATION_FILE_PATH = os.environ["INFORMATION_FILE_PATH"]
+PING_PONG_URL = os.environ["PING_PONG_URL"]
+MESSAGE = os.environ.get("MESSAGE", "")
+
 
 class LogReaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        log_text = "Waiting for log..."
-        if os.path.exists(LOG_PATH):
+        file_content = ""
+        if os.path.exists(INFORMATION_FILE_PATH):
             try:
-                with open(LOG_PATH, "r", encoding="utf-8") as f:
+                with open(INFORMATION_FILE_PATH, "r", encoding="utf-8") as f:
+                    file_content = f.read().strip()
+            except Exception as e:
+                file_content = f"Error reading file: {e}"
+
+        log_text = "Waiting for log..."
+        if os.path.exists(LOG_FILE_PATH):
+            try:
+                with open(LOG_FILE_PATH, "r", encoding="utf-8") as f:
                     log_text = f.read().strip()
             except Exception as e:
                 log_text = f"Error reading log: {e}"
@@ -33,7 +43,12 @@ class LogReaderHandler(BaseHTTPRequestHandler):
         except Exception as e:
             print(f"Error querying ping-pong service ({PING_PONG_URL}): {e}", flush=True)
 
-        body = f"{log_text}\nPing / Pongs: {pongs}\n".encode("utf-8")
+        body = (
+            f"file content: {file_content}\n"
+            f"env variable: MESSAGE={MESSAGE}\n"
+            f"{log_text}\n"
+            f"Ping / Pongs: {pongs}\n"
+        ).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -43,11 +58,13 @@ class LogReaderHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+
 def main():
-    port = int(os.environ.get("PORT", "3000"))
+    port = int(os.environ["PORT"])
     server = HTTPServer(("", port), LogReaderHandler)
     print(f"Log reader HTTP server started on port {port} (connecting to {PING_PONG_URL})", flush=True)
     server.serve_forever()
+
 
 if __name__ == "__main__":
     main()
