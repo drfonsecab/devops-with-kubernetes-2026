@@ -1,20 +1,70 @@
-﻿import json
+import json
 import os
 import sys
-import threading
+import time
 import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
+import psycopg2
 
 PORT = int(os.environ["PORT"])
 TODOS_ENDPOINT = os.environ["TODOS_ENDPOINT"].rstrip("/") or "/"
 TODO_MAX_LENGTH = int(os.environ["TODO_MAX_LENGTH"])
+POSTGRES_HOST = os.environ["POSTGRES_HOST"]
+POSTGRES_PORT = int(os.environ["POSTGRES_PORT"])
+POSTGRES_DB = os.environ["POSTGRES_DB"]
+POSTGRES_USER = os.environ["POSTGRES_USER"]
+POSTGRES_PASSWORD = os.environ["POSTGRES_PASSWORD"]
 
-todos = [
-    {"id": 1, "content": "TODO 1"},
-    {"id": 2, "content": "TODO 2"}
-]
-next_id = 3
-lock = threading.Lock()
+
+def get_connection():
+    return psycopg2.connect(
+        host=POSTGRES_HOST,
+        port=POSTGRES_PORT,
+        dbname=POSTGRES_DB,
+        user=POSTGRES_USER,
+        password=POSTGRES_PASSWORD,
+        connect_timeout=5,
+    )
+
+
+def init_db():
+    for attempt in range(1, 31):
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        f"""
+                        CREATE TABLE IF NOT EXISTS todos (
+                            id SERIAL PRIMARY KEY,
+                            content VARCHAR({TODO_MAX_LENGTH}) NOT NULL
+                        );
+                        """
+                    )
+            print("Todos database initialized successfully.", flush=True)
+            return
+        except Exception as e:
+            print(f"Database init attempt {attempt}/30 failed: {e}", flush=True)
+            time.sleep(2)
+    raise RuntimeError("Could not initialize PostgreSQL todos database after 30 attempts")
+
+
+def list_todos():
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, content FROM todos ORDER BY id ASC;")
+            rows = cur.fetchall()
+            return [{"id": r[0], "content": r[1]} for r in rows]
+
+
+def create_todo(content):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO todos (content) VALUES (%s) RETURNING id, content;",
+                (content,),
+            )
+            row = cur.fetchone()
+            return {"id": row[0], "content": row[1]}
 
 
 class BackendHandler(BaseHTTPRequestHandler):
@@ -29,22 +79,26 @@ class BackendHandler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0].rstrip("/") or "/"
 
         if path in (TODOS_ENDPOINT, "/"):
-            with lock:
-                data = list(todos)
-            body = json.dumps(data).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(body)
+            try:
+                data = list_todos()
+                body = json.dumps(data).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                print(f"Error listing todos from DB: {e}", flush=True)
+                self.send_response(500)
+                self.end_headers()
+                self.wfile.write(b"Database error\n")
             return
 
         self.send_response(404)
         self.end_headers()
 
     def do_POST(self):
-        global next_id
         path = self.path.split("?")[0].rstrip("/") or "/"
 
         if path in (TODOS_ENDPOINT, "/"):
@@ -82,12 +136,16 @@ class BackendHandler(BaseHTTPRequestHandler):
                 self.wfile.write(f"TODO content exceeds {TODO_MAX_LENGTH} characters\n".encode("utf-8"))
                 return
 
-            with lock:
-                new_todo = {"id": next_id, "content": todo_text}
-                next_id += 1
-                todos.append(new_todo)
+            try:
+                new_todo = create_todo(todo_text)
+            except Exception as e:
+                print(f"Error inserting todo into DB: {e}", flush=True)
+                self.send_response(500)
+                self.end_headers()
+                self.wfile.write(b"Database error\n")
+                return
 
-            print(f"Added new todo: {new_todo}", flush=True)
+            print(f"Added new todo to PostgreSQL: {new_todo}", flush=True)
 
             accept = self.headers.get("Accept", "")
             if "text/html" in accept and "application/json" not in accept:
@@ -113,8 +171,9 @@ class BackendHandler(BaseHTTPRequestHandler):
 
 
 def main():
+    init_db()
     server = HTTPServer(("", PORT), BackendHandler)
-    print(f"Todo backend started on port {PORT} (endpoint: {TODOS_ENDPOINT}, max length: {TODO_MAX_LENGTH})", flush=True)
+    print(f"Todo backend started on port {PORT} (DB: {POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

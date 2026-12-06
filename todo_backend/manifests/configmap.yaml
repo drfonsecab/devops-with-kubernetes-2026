@@ -7,3 +7,6 @@ data:
   PORT: "3000"
   TODOS_ENDPOINT: "/todos"
   TODO_MAX_LENGTH: "140"
+  POSTGRES_HOST: "todo-postgres-svc"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "todos"

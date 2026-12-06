@@ -17,10 +17,12 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.6
+          image: todo-backend:2.8
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: todo-backend-config
+            - secretRef:
+                name: todo-db-secret
           ports:
             - containerPort: 3000
