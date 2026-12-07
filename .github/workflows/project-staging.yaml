@@ -1,4 +1,4 @@
-name: Release project (GitOps)
+name: Deploy project to staging (GitOps)
 
 on:
   push:
@@ -15,8 +15,8 @@ permissions:
   contents: write
 
 jobs:
-  build-publish-kustomize:
-    name: Build, Push and Update project Kustomization
+  deploy-staging:
+    name: Build, Push and Update staging overlay
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -46,16 +46,16 @@ jobs:
       - name: Setup Kustomize
         uses: imranismail/setup-kustomize@v3
 
-      - name: Update project Kustomization image tags
-        working-directory: project/manifests
+      - name: Update staging Kustomization image tags
+        working-directory: project/overlays/staging
         run: |
           kustomize edit set image "PROJECT/TODO_APP=${{ secrets.DOCKERHUB_USERNAME }}/dwk-todo-app:${{ github.sha }}"
           kustomize edit set image "PROJECT/TODO_BACKEND=${{ secrets.DOCKERHUB_USERNAME }}/dwk-todo-backend:${{ github.sha }}"
           kustomize edit set image "PROJECT/BROADCASTER=${{ secrets.DOCKERHUB_USERNAME }}/dwk-broadcaster:${{ github.sha }}"
 
-      - name: Commit updated kustomization.yaml
+      - name: Commit updated staging kustomization.yaml
         uses: EndBug/add-and-commit@v11
         with:
-          add: "project/manifests/kustomization.yaml"
-          message: "Release project ${{ github.sha }} [skip ci]"
+          add: "project/overlays/staging/kustomization.yaml"
+          message: "Release staging ${{ github.sha }} [skip ci]"
           default_author: github_actions

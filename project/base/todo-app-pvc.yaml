@@ -2,9 +2,8 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: todo-pvc
-  namespace: project
 spec:
-  storageClassName: todo-pv-sc
+  storageClassName: local-path
   accessModes:
     - ReadWriteOnce
   resources:

@@ -1,12 +1,11 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: todo-app-svc
-  namespace: project
+  name: todo-backend-svc
 spec:
   type: ClusterIP
   selector:
-    app: todo-app
+    app: todo-backend
   ports:
     - port: 2345
       targetPort: 3000

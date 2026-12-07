@@ -1,17 +1,17 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: project
+  name: project-production
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/drfonsecab/devops-with-kubernetes-2026.git
     targetRevision: main
-    path: project/manifests
+    path: project/overlays/production
   destination:
     server: https://kubernetes.default.svc
-    namespace: project
+    namespace: production
   syncPolicy:
     automated:
       prune: true

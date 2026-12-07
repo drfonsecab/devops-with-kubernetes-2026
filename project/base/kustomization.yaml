@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - todo-app-configmap.yaml
+  - todo-app-pvc.yaml
+  - todo-app-deployment.yaml
+  - todo-app-service.yaml
+  - todo-app-ingress.yaml
+  - todo-backend-configmap.yaml
+  - todo-backend-deployment.yaml
+  - todo-backend-service.yaml
+  - todo-backend-ingress.yaml
+  - todo-postgres-statefulset.yaml
+  - wiki-todo-cronjob.yaml
+  - broadcaster-configmap.yaml
+  - broadcaster-deployment.yaml

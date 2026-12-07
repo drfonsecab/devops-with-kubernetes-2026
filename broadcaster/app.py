@@ -18,8 +18,13 @@ logger = logging.getLogger("broadcaster")
 NATS_URL = os.environ["NATS_URL"]
 NATS_SUBJECT = os.environ["NATS_SUBJECT"]
 NATS_QUEUE_GROUP = os.environ["NATS_QUEUE_GROUP"]
-EXTERNAL_URL = os.environ["EXTERNAL_URL"]
+EXTERNAL_URL = os.environ.get("EXTERNAL_URL", "")
 BOT_USER = os.environ["BOT_USER"]
+BROADCAST_ENABLED = os.environ.get("BROADCAST_ENABLED", "true").strip().lower() in (
+    "true",
+    "1",
+    "yes",
+)
 POD_NAME = os.environ.get("HOSTNAME", socket.gethostname())
 
 
@@ -84,6 +89,14 @@ async def run():
                 return
 
             payload = format_generic_payload(event_data)
+            if not BROADCAST_ENABLED:
+                logger.info(
+                    "[%s] [STAGING - LOG ONLY] Would broadcast payload: %s (EXTERNAL_URL skipped)",
+                    POD_NAME,
+                    json.dumps(payload),
+                )
+                return
+
             try:
                 async with session.post(
                     EXTERNAL_URL,
@@ -108,13 +121,21 @@ async def run():
                 )
 
         await nc.subscribe(NATS_SUBJECT, queue=NATS_QUEUE_GROUP, cb=message_handler)
-        logger.info(
-            "[%s] Subscribed to subject=%s queue=%s -> forwarding to %s",
-            POD_NAME,
-            NATS_SUBJECT,
-            NATS_QUEUE_GROUP,
-            EXTERNAL_URL,
-        )
+        if BROADCAST_ENABLED:
+            logger.info(
+                "[%s] Subscribed to subject=%s queue=%s -> forwarding to %s (BROADCAST_ENABLED=true)",
+                POD_NAME,
+                NATS_SUBJECT,
+                NATS_QUEUE_GROUP,
+                EXTERNAL_URL,
+            )
+        else:
+            logger.info(
+                "[%s] Subscribed to subject=%s queue=%s -> LOG-ONLY mode (BROADCAST_ENABLED=false)",
+                POD_NAME,
+                NATS_SUBJECT,
+                NATS_QUEUE_GROUP,
+            )
 
         await stop_event.wait()
         await nc.drain()
