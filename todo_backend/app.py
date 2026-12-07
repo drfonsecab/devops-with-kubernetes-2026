@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -5,6 +6,7 @@ import sys
 import threading
 import urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+import nats
 import psycopg2
 
 logging.basicConfig(
@@ -22,9 +24,64 @@ POSTGRES_PORT = int(os.environ["POSTGRES_PORT"])
 POSTGRES_DB = os.environ["POSTGRES_DB"]
 POSTGRES_USER = os.environ["POSTGRES_USER"]
 POSTGRES_PASSWORD = os.environ["POSTGRES_PASSWORD"]
+NATS_URL = os.environ["NATS_URL"]
+NATS_SUBJECT = os.environ["NATS_SUBJECT"]
 
 db_init_lock = threading.Lock()
 db_initialized = False
+
+
+class NatsPublisher:
+    def __init__(self, url, subject):
+        self.url = url
+        self.subject = subject
+        self.loop = asyncio.new_event_loop()
+        self.nc = None
+        self.thread = threading.Thread(target=self._run_loop, daemon=True)
+        self.thread.start()
+
+    def _run_loop(self):
+        asyncio.set_event_loop(self.loop)
+        self.loop.run_forever()
+
+    async def _ensure_connected(self):
+        if self.nc is not None and self.nc.is_connected:
+            return self.nc
+        self.nc = await nats.connect(
+            self.url,
+            connect_timeout=2,
+            max_reconnect_attempts=2,
+            reconnect_time_wait=1,
+        )
+        logger.info("Connected to NATS at %s", self.url)
+        return self.nc
+
+    async def _publish_async(self, payload_dict):
+        nc = await self._ensure_connected()
+        raw = json.dumps(payload_dict).encode("utf-8")
+        await nc.publish(self.subject, raw)
+        await nc.flush(timeout=2)
+
+    def publish_event(self, event_type, todo_obj):
+        payload = {"event": event_type, "todo": todo_obj}
+        try:
+            future = asyncio.run_coroutine_threadsafe(
+                self._publish_async(payload), self.loop
+            )
+            future.result(timeout=3)
+            logger.info(
+                "Published NATS event subject=%s payload=%s",
+                self.subject,
+                json.dumps(payload),
+            )
+        except Exception as e:
+            logger.warning(
+                "Failed to publish NATS event (continuing without failing HTTP request): %s",
+                e,
+            )
+
+
+nats_publisher = NatsPublisher(NATS_URL, NATS_SUBJECT)
 
 
 def get_connection(timeout=3):
@@ -224,6 +281,7 @@ class BackendHandler(BaseHTTPRequestHandler):
                 new_todo["content"],
                 new_todo["done"],
             )
+            nats_publisher.publish_event("created", new_todo)
 
             accept = self.headers.get("Accept", "")
             if "text/html" in accept and "application/json" not in accept:
@@ -283,6 +341,7 @@ class BackendHandler(BaseHTTPRequestHandler):
                 updated["done"],
                 updated["content"],
             )
+            nats_publisher.publish_event("updated", updated)
             self._send_json(200, updated)
             return
 
@@ -301,12 +360,13 @@ def main():
 
     server = ThreadingHTTPServer(("", PORT), BackendHandler)
     logger.info(
-        "Todo backend started on port %d (DB: %s:%d/%s, max_length=%d)",
+        "Todo backend started on port %d (DB: %s:%d/%s, NATS: %s subject=%s)",
         PORT,
         POSTGRES_HOST,
         POSTGRES_PORT,
         POSTGRES_DB,
-        TODO_MAX_LENGTH,
+        NATS_URL,
+        NATS_SUBJECT,
     )
     try:
         server.serve_forever()

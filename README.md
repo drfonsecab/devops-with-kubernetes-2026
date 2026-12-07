@@ -144,7 +144,7 @@ Cada vez que se complete un ejercicio:
 | **4.3** | Prometheus (`kube_pod_info` PromQL) | /monitoring | [Solución (Tag 4.3)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.3/monitoring) | ✅ Completado |
 | **4.4** | Your canary (Argo Rollouts + CPU AnalysisTemplate) | /ping_pong | [Solución (Tag 4.4)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.4/ping_pong) | ✅ Completado |
 | **4.5** | The project, step 22 (`Done` & `PUT /todos/<id>`) | /todo_app & /todo_backend | [Solución (Tag 4.5)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.5/todo_app) | ✅ Completado |
-| **4.6** | Event-driven architecture (NATS) | Microservicios | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.6/) | ⏳ Pendiente |
+| **4.6** | The project, step 23 (NATS & Broadcaster Queue Groups) | /broadcaster & /todo_backend | [Solución (Tag 4.6)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.6/broadcaster) | ✅ Completado |
 | **4.7** | GitOps with Flux / ArgoCD | GitOps | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.7/) | ⏳ Pendiente |
 | **4.8** | Project v2.0 (Full GitOps) | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.8/todo_app) | ⏳ Pendiente |
 
