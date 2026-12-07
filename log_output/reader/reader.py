@@ -6,6 +6,7 @@ LOG_FILE_PATH = os.environ["LOG_FILE_PATH"]
 INFORMATION_FILE_PATH = os.environ["INFORMATION_FILE_PATH"]
 PING_PONG_URL = os.environ["PING_PONG_URL"]
 MESSAGE = os.environ.get("MESSAGE", "")
+GREETER_URL = os.environ.get("GREETER_URL", "").strip()
 
 
 class LogReaderHandler(BaseHTTPRequestHandler):
@@ -68,12 +69,24 @@ class LogReaderHandler(BaseHTTPRequestHandler):
         except Exception as e:
             print(f"Error querying ping-pong service ({PING_PONG_URL}): {e}", flush=True)
 
-        body = (
-            f"file content: {file_content}\n"
-            f"env variable: MESSAGE={MESSAGE}\n"
-            f"{log_text}\n"
-            f"Ping / Pongs: {pongs}\n"
-        ).encode("utf-8")
+        lines = [
+            f"file content: {file_content}",
+            f"env variable: MESSAGE={MESSAGE}",
+            f"{log_text}",
+            f"Ping / Pongs: {pongs}",
+        ]
+
+        if GREETER_URL:
+            greeting = "unavailable"
+            try:
+                req = urllib.request.Request(GREETER_URL, headers={"User-Agent": "log-reader"})
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    greeting = resp.read().decode("utf-8").strip()
+            except Exception as e:
+                print(f"Error querying greeter service ({GREETER_URL}): {e}", flush=True)
+            lines.append(f"greetings: {greeting}")
+
+        body = ("\n".join(lines) + "\n").encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
