@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: todo-backend:2.10
+          image: todo-backend:4.2
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
@@ -26,3 +26,16 @@ spec:
                 name: todo-db-secret
           ports:
             - containerPort: 3000
+          readinessProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            httpGet:
+              path: /healthz
+              port: 3000
+          livenessProbe:
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: 3000

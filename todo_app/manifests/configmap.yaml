@@ -6,6 +6,7 @@ metadata:
 data:
   PORT: "3000"
   TODO_BACKEND_URL: "http://todo-backend-svc:2345/todos"
+  TODO_BACKEND_HEALTH_URL: "http://todo-backend-svc:2345/healthz"
   TODOS_ENDPOINT: "/todos"
   IMAGE_URL: "https://picsum.photos/1200"
   IMAGE_DIR: "/usr/src/app/files"

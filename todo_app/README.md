@@ -1,54 +1,33 @@
 # Todo App - Course Project (Frontend)
 
-Aplicación web frontend del proyecto principal desarrollada para **DevOps with Kubernetes 2026**, desplegada en el namespace `project` y configurada completamente mediante `ConfigMap`.
+Aplicación web frontend del proyecto principal desarrollada para **DevOps with Kubernetes 2026**, desplegada en el namespace `project` con configuración vía `ConfigMap`, `readinessProbe`, `livenessProbe` y botón **"Break app"** para probar la auto-recuperación.
 
-## Funcionamiento
-- Lee toda su configuración exclusivamente desde variables de entorno (sin puertos, URLs, rutas ni límites hardcodeados).
-- Descarga y almacena en caché una imagen aleatoria desde `IMAGE_URL` en `IMAGE_DIR/IMAGE_FILENAME` durante `IMAGE_CACHE_SECONDS` segundos, respaldada por el `PersistentVolume` (`todo-pv`, *cluster-scoped*) y el `PersistentVolumeClaim` (`todo-pvc` en el namespace `project`).
-- Consulta internamente al microservicio `todo-backend` usando `TODO_BACKEND_URL` e inyecta dinámicamente `IMAGE_ENDPOINT`, `TODOS_ENDPOINT` y `TODO_MAX_LENGTH` en la plantilla HTML.
+## Funcionamiento y Health Checks
+- Lee toda su configuración desde `todo-app-config` (`ConfigMap`), incluyendo `TODO_BACKEND_URL` y `TODO_BACKEND_HEALTH_URL`.
+- `GET /healthz`: Verifica que el estado interno `is_healthy` sea verdadero y que `todo-backend` responda `200` en `TODO_BACKEND_HEALTH_URL`. Devuelve `200 OK` (`{"status": "ok"}`) o `500 Internal Server Error` (`{"status": "unhealthy"}`).
+- `POST /break`: Marca la aplicación como rota en memoria (`is_healthy = False`), haciendo que `GET /` y `GET /healthz` respondan HTTP `500` hasta que la `livenessProbe` de Kubernetes reinicie automáticamente el contenedor.
+- En la interfaz web (`GET /`) incluye el botón **"Break app"** conectado a `POST /break`.
 
-## Configuración (`ConfigMap: todo-app-config`)
-Definido en `manifests/configmap.yaml` e inyectado vía `envFrom.configMapRef`:
-
-| Variable | Valor en `todo-app-config` | Descripción |
-| :--- | :--- | :--- |
-| `PORT` | `3000` | Puerto de escucha del servidor HTTP |
-| `TODO_BACKEND_URL` | `http://todo-backend-svc:2345/todos` | URL interna del microservicio `todo-backend` |
-| `TODOS_ENDPOINT` | `/todos` | Ruta del formulario HTML para crear TODOs |
-| `IMAGE_URL` | `https://picsum.photos/1200` | URL origen para descargar la imagen diaria |
-| `IMAGE_DIR` | `/usr/src/app/files` | Directorio montado del volumen persistente |
-| `IMAGE_FILENAME` | `image.jpg` | Nombre del archivo de imagen en caché |
-| `IMAGE_ENDPOINT` | `/image.jpg` | Ruta HTTP desde donde se sirve la imagen |
-| `IMAGE_CACHE_SECONDS` | `600` | TTL de caché de la imagen en segundos (10 min) |
-| `TODO_MAX_LENGTH` | `140` | Longitud máxima permitida en el input HTML |
+## Probes en `manifests/deployment.yaml`
+- **`readinessProbe`**: `httpGet` a `/healthz:3000` (`initialDelaySeconds: 5`, `periodSeconds: 5`, `failureThreshold: 1`).
+- **`livenessProbe`**: `httpGet` a `/healthz:3000` (`initialDelaySeconds: 10`, `periodSeconds: 5`, `failureThreshold: 3`).
 
 ## Construcción e Importación de Imagen (k3d)
 ```bash
-docker build -t todo-app:2.6 .
-k3d image import todo-app:2.6 -c k3s-default
+docker build -t todo-app:4.2 .
+k3d image import todo-app:4.2 -c k3s-default
 ```
 
-## Despliegue en Kubernetes (Namespace `project`)
-
-### 1. Preparar directorio de persistencia y crear el namespace `project`
-```bash
-docker exec k3d-k3s-default-agent-0 mkdir -p /tmp/kube-todo
-kubectl apply -f manifests/namespace.yaml
-```
-
-### 2. Aplicar manifiestos (ConfigMap, PV/PVC, Deployment, Service e Ingress)
+## Despliegue y Prueba de Auto-recuperación (Namespace `project`)
 ```bash
 kubectl apply -f manifests/
-```
+kubectl get po -n project
 
-### 3. Monitorear recursos y logs en el namespace `project`
-```bash
-kubectl get all,cm,ing,pvc -n project
-kubectl logs -f -l app=todo-app -n project
-```
-
-### 4. Probar aplicación vía Ingress
-```bash
-curl http://localhost:8081/
-curl -I http://localhost:8081/image.jpg
+# Romper la aplicación y observar la auto-recuperación
+curl -i -X POST http://localhost:8081/break
+curl -i http://localhost:8081/healthz    # HTTP 500
+kubectl get po -n project                # 0/1 Running (RESTARTS: 0)
+# Esperar ~25-45s a que livenessProbe reinicie el contenedor:
+kubectl get po -n project                # 1/1 Running (RESTARTS: 1)
+curl -i http://localhost:8081/           # HTTP 200 OK con los todos intactos
 ```

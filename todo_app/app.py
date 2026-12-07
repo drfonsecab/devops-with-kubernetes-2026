@@ -1,14 +1,16 @@
-﻿import html
+import html
 import json
 import os
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 PORT = int(os.environ["PORT"])
 TODO_BACKEND_URL = os.environ["TODO_BACKEND_URL"]
+TODO_BACKEND_HEALTH_URL = os.environ["TODO_BACKEND_HEALTH_URL"]
 TODOS_ENDPOINT = os.environ["TODOS_ENDPOINT"]
 IMAGE_URL = os.environ["IMAGE_URL"]
 IMAGE_DIR = os.environ["IMAGE_DIR"]
@@ -17,6 +19,9 @@ IMAGE_PATH = os.path.join(IMAGE_DIR, IMAGE_FILENAME)
 IMAGE_ENDPOINT = os.environ["IMAGE_ENDPOINT"]
 IMAGE_CACHE_SECONDS = int(os.environ["IMAGE_CACHE_SECONDS"])
 TODO_MAX_LENGTH = int(os.environ["TODO_MAX_LENGTH"])
+
+health_lock = threading.Lock()
+is_healthy = True
 
 
 def get_or_update_image():
@@ -58,8 +63,35 @@ def fetch_todos():
         return [{"id": 0, "content": "Unable to load todos"}]
 
 
+def check_backend_health():
+    try:
+        req = urllib.request.Request(TODO_BACKEND_HEALTH_URL, headers={"User-Agent": "todo-frontend-healthz"})
+        with urllib.request.urlopen(req, timeout=2) as response:
+            return response.status == 200
+    except Exception as e:
+        print(f"Backend health check failed ({TODO_BACKEND_HEALTH_URL}): {e}", flush=True)
+        return False
+
+
 class TodoHandler(BaseHTTPRequestHandler):
+    def _send_json(self, status_code, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_HEAD(self):
+        with health_lock:
+            healthy = is_healthy
+
+        if not healthy and self.path in ("/", "/index.html"):
+            self.send_response(500)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            return
+
         if self.path == IMAGE_ENDPOINT:
             get_or_update_image()
             if os.path.exists(IMAGE_PATH):
@@ -80,7 +112,21 @@ class TodoHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path == IMAGE_ENDPOINT:
+        path = self.path.split("?")[0].rstrip("/") or "/"
+
+        if path == "/healthz":
+            with health_lock:
+                healthy = is_healthy
+            if not healthy:
+                self._send_json(500, {"status": "unhealthy", "reason": "App manually broken"})
+                return
+            if not check_backend_health():
+                self._send_json(500, {"status": "unhealthy", "reason": "Backend unreachable"})
+                return
+            self._send_json(200, {"status": "ok"})
+            return
+
+        if path == IMAGE_ENDPOINT:
             get_or_update_image()
             if os.path.exists(IMAGE_PATH):
                 with open(IMAGE_PATH, "rb") as f:
@@ -96,7 +142,26 @@ class TodoHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"Image not found")
             return
 
-        if self.path in ("/", "/index.html"):
+        if path in ("/", "/index.html"):
+            with health_lock:
+                healthy = is_healthy
+            if not healthy:
+                broken_page = """<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Todo App - Broken</title></head>
+<body>
+    <h1>500 - Todo App is Broken</h1>
+    <p>The application has been marked unhealthy and is waiting for Kubernetes livenessProbe to restart it.</p>
+</body>
+</html>
+""".encode("utf-8")
+                self.send_response(500)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(broken_page)))
+                self.end_headers()
+                self.wfile.write(broken_page)
+                return
+
             get_or_update_image()
             todos_list = fetch_todos()
 
@@ -121,6 +186,9 @@ class TodoHandler(BaseHTTPRequestHandler):
     </form>
     <ul>
 {todos_html}    </ul>
+    <form action="/break" method="POST" style="margin-top: 20px;">
+        <button type="submit" style="background-color: #d9534f; color: white; border: none; padding: 8px 14px; cursor: pointer;">Break app</button>
+    </form>
 </body>
 </html>
 """
@@ -136,6 +204,22 @@ class TodoHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        global is_healthy
+        path = self.path.split("?")[0].rstrip("/") or "/"
+
+        if path == "/break":
+            with health_lock:
+                is_healthy = False
+            print("WARNING: Todo App manually broken via POST /break!", flush=True)
+            accept = self.headers.get("Accept", "")
+            if "text/html" in accept and "application/json" not in accept:
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            self._send_json(200, {"status": "broken", "message": "Todo App marked as unhealthy"})
+            return
+
         content_length = int(self.headers.get("Content-Length", 0))
         raw_body = self.rfile.read(content_length).decode("utf-8")
         parsed = urllib.parse.parse_qs(raw_body)
@@ -159,11 +243,13 @@ class TodoHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def log_message(self, format, *args):
+        if "/healthz" in (args[0] if args else ""):
+            return
         sys.stderr.write("%s - - [%s] %s\n" % (self.address_string(), self.log_date_time_string(), format % args))
 
 
 def main():
-    server = HTTPServer(("", PORT), TodoHandler)
+    server = ThreadingHTTPServer(("", PORT), TodoHandler)
     print(f"Server started in port {PORT} (Backend at {TODO_BACKEND_URL})", flush=True)
     try:
         server.serve_forever()

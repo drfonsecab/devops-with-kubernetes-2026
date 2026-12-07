@@ -21,13 +21,27 @@ spec:
             claimName: todo-pvc
       containers:
         - name: todo-app
-          image: todo-app:2.6
+          image: todo-app:4.2
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: todo-app-config
           ports:
             - containerPort: 3000
+          readinessProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 1
+            httpGet:
+              path: /healthz
+              port: 3000
+          livenessProbe:
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: 3000
           volumeMounts:
             - name: todo-vol
               mountPath: /usr/src/app/files

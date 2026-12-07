@@ -2,9 +2,9 @@ import json
 import logging
 import os
 import sys
-import time
+import threading
 import urllib.parse
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import psycopg2
 
 logging.basicConfig(
@@ -23,40 +23,59 @@ POSTGRES_DB = os.environ["POSTGRES_DB"]
 POSTGRES_USER = os.environ["POSTGRES_USER"]
 POSTGRES_PASSWORD = os.environ["POSTGRES_PASSWORD"]
 
+db_init_lock = threading.Lock()
+db_initialized = False
 
-def get_connection():
+
+def get_connection(timeout=3):
     return psycopg2.connect(
         host=POSTGRES_HOST,
         port=POSTGRES_PORT,
         dbname=POSTGRES_DB,
         user=POSTGRES_USER,
         password=POSTGRES_PASSWORD,
-        connect_timeout=5,
+        connect_timeout=timeout,
     )
 
 
-def init_db():
-    for attempt in range(1, 31):
-        try:
-            with get_connection() as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        f"""
-                        CREATE TABLE IF NOT EXISTS todos (
-                            id SERIAL PRIMARY KEY,
-                            content VARCHAR({TODO_MAX_LENGTH}) NOT NULL
-                        );
-                        """
-                    )
-            logger.info("Todos database initialized successfully.")
+def ensure_db_initialized(timeout=3):
+    global db_initialized
+    if db_initialized:
+        return
+    with db_init_lock:
+        if db_initialized:
             return
-        except Exception as e:
-            logger.warning("Database init attempt %d/30 failed: %s", attempt, e)
-            time.sleep(2)
-    raise RuntimeError("Could not initialize PostgreSQL todos database after 30 attempts")
+        with get_connection(timeout=timeout) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"""
+                    CREATE TABLE IF NOT EXISTS todos (
+                        id SERIAL PRIMARY KEY,
+                        content VARCHAR({TODO_MAX_LENGTH}) NOT NULL
+                    );
+                    """
+                )
+        db_initialized = True
+        logger.info("Todos database initialized successfully.")
+
+
+def check_db_health():
+    global db_initialized
+    try:
+        with get_connection(timeout=2) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1;")
+                cur.fetchone()
+        ensure_db_initialized(timeout=2)
+        return True
+    except Exception as e:
+        db_initialized = False
+        logger.warning("Health check failed: %s", e)
+        return False
 
 
 def list_todos():
+    ensure_db_initialized()
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT id, content FROM todos ORDER BY id ASC;")
@@ -65,6 +84,7 @@ def list_todos():
 
 
 def create_todo(content):
+    ensure_db_initialized()
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -95,6 +115,13 @@ class BackendHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/") or "/"
+
+        if path == "/healthz":
+            if check_db_health():
+                self._send_json(200, {"status": "ok"})
+            else:
+                self._send_json(500, {"status": "unhealthy"})
+            return
 
         if path in (TODOS_ENDPOINT, "/"):
             try:
@@ -190,13 +217,16 @@ class BackendHandler(BaseHTTPRequestHandler):
         logger.warning("REQUEST method=POST path=%s status=404", self.path)
 
     def log_message(self, format, *args):
-        # Handled explicitly via structured logger in do_GET / do_POST / do_OPTIONS
         pass
 
 
 def main():
-    init_db()
-    server = HTTPServer(("", PORT), BackendHandler)
+    try:
+        ensure_db_initialized(timeout=2)
+    except Exception as e:
+        logger.warning("Initial DB connection deferred (will retry lazily): %s", e)
+
+    server = ThreadingHTTPServer(("", PORT), BackendHandler)
     logger.info(
         "Todo backend started on port %d (DB: %s:%d/%s, max_length=%d)",
         PORT,
