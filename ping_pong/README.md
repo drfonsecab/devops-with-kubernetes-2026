@@ -30,3 +30,9 @@ kubectl apply -f manifests/
 kubectl get rollout,analysisrun,po -n exercises
 curl http://localhost:8081/pingpong
 ```
+
+## Edición Serverless con Knative Serving (Ejercicio 5.7)
+En el ejercicio **5.7**, `ping_pong` se despliega como un **Knative Service** (`serving.knative.dev/v1`, nombre `pingpong`) en [`../serverless/ping_pong/ping-pong-ksvc.yaml`](../serverless/ping_pong/ping-pong-ksvc.yaml):
+- `app.py` lee `PORT` con valor por defecto `8080` (inyectado automáticamente por Knative) y conserva la persistencia del contador en PostgreSQL (`ping-pong-postgres-stset`).
+- La imagen local `ko.local/ping-pong:5.7` aprovecha `registries-skipping-tag-resolving` en `knative-serving` para funcionar en `k3d` sin resolución remota de digests.
+- `log_output` consume el servicio mediante su **FQDN completo** (`http://pingpong.exercises.svc.cluster.local/pings`), disparando automáticamente el *cold start* desde `0` pods y conservando el contador en PostgreSQL.

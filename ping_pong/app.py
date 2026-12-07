@@ -1,11 +1,12 @@
 import json
 import os
+import signal
 import sys
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import psycopg2
 
-PORT = int(os.environ["PORT"])
+PORT = int(os.environ.get("PORT", "8080"))
 POSTGRES_HOST = os.environ["POSTGRES_HOST"]
 POSTGRES_PORT = int(os.environ["POSTGRES_PORT"])
 POSTGRES_DB = os.environ["POSTGRES_DB"]
@@ -162,9 +163,18 @@ def main():
         f"PingPong server started on port {PORT} (DB: {POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB})",
         flush=True,
     )
+
+    def _handle_sigterm(signum, frame):
+        print("Received SIGTERM, shutting down gracefully...", flush=True)
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, _handle_sigterm)
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
+        pass
+    finally:
         server.server_close()
 
 

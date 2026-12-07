@@ -164,5 +164,5 @@ Cada vez que se complete un ejercicio:
 | **5.4** | Wikipedia with init and sidecar | /wikipedia_app | [Solución (Tag 5.4)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.4/wikipedia_app) | ✅ Completado |
 | **5.5** | Custom Resource Definitions (CRDs) | Controladores / CRD | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.5/) | ⏳ Pendiente |
 | **5.6** | Trying serverless (Knative Serving + Kourier + Magic DNS) | /serverless | [Solución (Tag 5.6)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.6/serverless) | ✅ Completado |
-| **5.7** | Kubernetes Network Policies | Seguridad | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.7/) | ⏳ Pendiente |
+| **5.7** | Deploy to serverless (`ping_pong` Knative Service + `log_output`) | /serverless & /ping_pong | [Solución (Tag 5.7)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.7/serverless) | ✅ Completado |
 | **5.8** | Project final submission | General | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.8/) | ⏳ Pendiente |

@@ -58,7 +58,7 @@ class LogReaderHandler(BaseHTTPRequestHandler):
         pongs = 0
         try:
             req = urllib.request.Request(PING_PONG_URL, headers={"User-Agent": "log-reader"})
-            with urllib.request.urlopen(req, timeout=3) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:
                 data = resp.read().decode("utf-8").strip()
                 if data.isdigit():
                     pongs = int(data)
