@@ -360,7 +360,7 @@ def main():
 
     server = ThreadingHTTPServer(("", PORT), BackendHandler)
     logger.info(
-        "Todo backend started on port %d (DB: %s:%d/%s, NATS: %s subject=%s)",
+        "Todo backend (GitOps 4.10) started on port %d (DB: %s:%d/%s, NATS: %s subject=%s)",
         PORT,
         POSTGRES_HOST,
         POSTGRES_PORT,

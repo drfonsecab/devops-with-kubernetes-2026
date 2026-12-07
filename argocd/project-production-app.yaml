@@ -6,9 +6,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/drfonsecab/devops-with-kubernetes-2026.git
+    repoURL: https://github.com/drfonsecab/devops-with-kubernetes-2026-config.git
     targetRevision: main
-    path: project/overlays/production
+    path: overlays/production
   destination:
     server: https://kubernetes.default.svc
     namespace: production

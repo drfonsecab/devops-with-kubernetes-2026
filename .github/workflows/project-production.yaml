@@ -11,15 +11,12 @@ on:
         required: false
         default: ""
 
-permissions:
-  contents: write
-
 jobs:
   deploy-production:
-    name: Build, Push and Update production overlay
+    name: Build, Push and Update production overlay in config repo
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout code repository
         uses: actions/checkout@v6
 
       - name: Determine release image tag
@@ -54,29 +51,33 @@ jobs:
           docker build -t "${{ secrets.DOCKERHUB_USERNAME }}/dwk-broadcaster:${{ steps.meta.outputs.image_tag }}" ./broadcaster
           docker push "${{ secrets.DOCKERHUB_USERNAME }}/dwk-broadcaster:${{ steps.meta.outputs.image_tag }}"
 
+      - name: Checkout GitOps config repository
+        uses: actions/checkout@v6
+        with:
+          repository: drfonsecab/devops-with-kubernetes-2026-config
+          ref: main
+          path: config-repo
+          ssh-key: ${{ secrets.CONFIG_REPO_DEPLOY_KEY }}
+
       - name: Setup Kustomize
         uses: imranismail/setup-kustomize@v3
 
-      - name: Checkout main branch before updating manifests
-        run: |
-          git fetch origin main
-          git checkout -B main origin/main
-
-      - name: Update production Kustomization image tags
-        working-directory: project/overlays/production
+      - name: Update production Kustomization image tags in config repo
+        working-directory: config-repo/overlays/production
         run: |
           kustomize edit set image "PROJECT/TODO_APP=${{ secrets.DOCKERHUB_USERNAME }}/dwk-todo-app:${{ steps.meta.outputs.image_tag }}"
           kustomize edit set image "PROJECT/TODO_BACKEND=${{ secrets.DOCKERHUB_USERNAME }}/dwk-todo-backend:${{ steps.meta.outputs.image_tag }}"
           kustomize edit set image "PROJECT/BROADCASTER=${{ secrets.DOCKERHUB_USERNAME }}/dwk-broadcaster:${{ steps.meta.outputs.image_tag }}"
 
-      - name: Commit and push updated production kustomization.yaml to main
+      - name: Commit and push updated production overlay to config repo
+        working-directory: config-repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project/overlays/production/kustomization.yaml
+          git add overlays/production/kustomization.yaml
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Release production ${{ steps.meta.outputs.image_tag }} [skip ci]"
+            git commit -m "Release production ${{ steps.meta.outputs.image_tag }}"
             git push origin main
           fi
