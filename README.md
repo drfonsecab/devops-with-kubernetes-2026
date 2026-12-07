@@ -130,7 +130,7 @@ Cada vez que se complete un ejercicio:
 | **3.6** | Resource limits & requests | /log_output / /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.6/todo_app) | ⏳ Pendiente |
 | **3.7** | Cloud PVC persistence | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.7/todo_app) | ⏳ Pendiente |
 | **3.8** | Horizontal Pod Autoscaler (HPA) | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.8/todo_app) | ⏳ Pendiente |
-| **3.9** | Resource optimization | Manifiestos | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.9/) | ⏳ Pendiente |
+| **3.9** | DBaaS vs DIY (Google Cloud SQL vs PostgreSQL on K8s) | /project | [Solución (Tag 3.9)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.9/project/README.md) | ✅ Completado |
 | **3.10** | Project v1.2 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.10/todo_app) | ⏳ Pendiente |
 
 ---
