@@ -51,12 +51,19 @@ def ensure_db_initialized(timeout=3):
                     f"""
                     CREATE TABLE IF NOT EXISTS todos (
                         id SERIAL PRIMARY KEY,
-                        content VARCHAR({TODO_MAX_LENGTH}) NOT NULL
+                        content VARCHAR({TODO_MAX_LENGTH}) NOT NULL,
+                        done BOOLEAN NOT NULL DEFAULT FALSE
                     );
                     """
                 )
+                cur.execute(
+                    """
+                    ALTER TABLE todos
+                    ADD COLUMN IF NOT EXISTS done BOOLEAN NOT NULL DEFAULT FALSE;
+                    """
+                )
         db_initialized = True
-        logger.info("Todos database initialized successfully.")
+        logger.info("Todos database initialized and migrated successfully.")
 
 
 def check_db_health():
@@ -78,9 +85,9 @@ def list_todos():
     ensure_db_initialized()
     with get_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT id, content FROM todos ORDER BY id ASC;")
+            cur.execute("SELECT id, content, done FROM todos ORDER BY id ASC;")
             rows = cur.fetchall()
-            return [{"id": r[0], "content": r[1]} for r in rows]
+            return [{"id": r[0], "content": r[1], "done": bool(r[2])} for r in rows]
 
 
 def create_todo(content):
@@ -88,11 +95,25 @@ def create_todo(content):
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO todos (content) VALUES (%s) RETURNING id, content;",
+                "INSERT INTO todos (content) VALUES (%s) RETURNING id, content, done;",
                 (content,),
             )
             row = cur.fetchone()
-            return {"id": row[0], "content": row[1]}
+            return {"id": row[0], "content": row[1], "done": bool(row[2])}
+
+
+def update_todo_done(todo_id, done_value):
+    ensure_db_initialized()
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE todos SET done = %s WHERE id = %s RETURNING id, content, done;",
+                (done_value, todo_id),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return {"id": row[0], "content": row[1], "done": bool(row[2])}
 
 
 class BackendHandler(BaseHTTPRequestHandler):
@@ -108,7 +129,7 @@ class BackendHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         logger.info("REQUEST method=OPTIONS path=%s status=204", self.path)
@@ -197,10 +218,11 @@ class BackendHandler(BaseHTTPRequestHandler):
                 return
 
             logger.info(
-                'REQUEST method=POST path=%s status=201 Created todo id=%d content="%s"',
+                'REQUEST method=POST path=%s status=201 Created todo id=%d content="%s" done=%s',
                 self.path,
                 new_todo["id"],
                 new_todo["content"],
+                new_todo["done"],
             )
 
             accept = self.headers.get("Accept", "")
@@ -215,6 +237,57 @@ class BackendHandler(BaseHTTPRequestHandler):
 
         self._send_json(404, {"error": "Not found"})
         logger.warning("REQUEST method=POST path=%s status=404", self.path)
+
+    def do_PUT(self):
+        path = self.path.split("?")[0].rstrip("/") or "/"
+        prefix = f"{TODOS_ENDPOINT}/" if TODOS_ENDPOINT != "/" else "/"
+
+        if path.startswith(prefix):
+            id_part = path[len(prefix):]
+            if not id_part.isdigit():
+                logger.warning("REQUEST method=PUT path=%s status=400 Invalid todo id=%s", self.path, id_part)
+                self._send_json(400, {"error": "Invalid todo ID"})
+                return
+
+            todo_id = int(id_part)
+            content_length = int(self.headers.get("Content-Length", 0))
+            raw_body = self.rfile.read(content_length).decode("utf-8").strip() if content_length > 0 else ""
+
+            done_value = True
+            if raw_body:
+                try:
+                    payload = json.loads(raw_body)
+                    if isinstance(payload, dict) and "done" in payload:
+                        done_value = bool(payload["done"])
+                except Exception:
+                    logger.warning("REQUEST method=PUT path=%s status=400 Invalid JSON payload", self.path)
+                    self._send_json(400, {"error": "Invalid JSON body"})
+                    return
+
+            try:
+                updated = update_todo_done(todo_id, done_value)
+            except Exception as e:
+                logger.error("REQUEST method=PUT path=%s status=500 error=%s", self.path, e)
+                self._send_json(500, {"error": "Database error"})
+                return
+
+            if not updated:
+                logger.warning("REQUEST method=PUT path=%s status=404 Todo id=%d not found", self.path, todo_id)
+                self._send_json(404, {"error": "Todo not found"})
+                return
+
+            logger.info(
+                'REQUEST method=PUT path=%s status=200 Updated todo id=%d done=%s content="%s"',
+                self.path,
+                updated["id"],
+                updated["done"],
+                updated["content"],
+            )
+            self._send_json(200, updated)
+            return
+
+        self._send_json(404, {"error": "Not found"})
+        logger.warning("REQUEST method=PUT path=%s status=404", self.path)
 
     def log_message(self, format, *args):
         pass

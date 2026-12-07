@@ -21,7 +21,7 @@ spec:
             claimName: todo-pvc
       containers:
         - name: todo-app
-          image: todo-app:4.2
+          image: todo-app:4.5
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

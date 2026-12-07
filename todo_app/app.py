@@ -60,7 +60,7 @@ def fetch_todos():
             return json.loads(response.read().decode("utf-8"))
     except Exception as e:
         print(f"Error fetching todos from {TODO_BACKEND_URL}: {e}", flush=True)
-        return [{"id": 0, "content": "Unable to load todos"}]
+        return [{"id": 0, "content": "Unable to load todos", "done": False}]
 
 
 def check_backend_health():
@@ -165,10 +165,22 @@ class TodoHandler(BaseHTTPRequestHandler):
             get_or_update_image()
             todos_list = fetch_todos()
 
-            todos_html = ""
+            pending_html = ""
+            done_html = ""
             for item in todos_list:
+                todo_id = item.get("id", 0) if isinstance(item, dict) else 0
                 raw_content = item.get("content", str(item)) if isinstance(item, dict) else str(item)
-                todos_html += f"        <li>{html.escape(raw_content)}</li>\n"
+                is_done = bool(item.get("done", False)) if isinstance(item, dict) else False
+                escaped = html.escape(raw_content)
+                if is_done:
+                    done_html += f"        <li>{escaped}</li>\n"
+                else:
+                    pending_html += (
+                        f'        <li>{escaped} '
+                        f'<button type="button" onclick="markDone({int(todo_id)})">Mark as done</button></li>\n'
+                    )
+
+            todos_endpoint_js = json.dumps(TODOS_ENDPOINT.rstrip("/"))
 
             page = f"""<!DOCTYPE html>
 <html>
@@ -184,11 +196,32 @@ class TodoHandler(BaseHTTPRequestHandler):
         <input type="text" name="todo" maxlength="{TODO_MAX_LENGTH}" placeholder="New todo" required />
         <button type="submit">Create TODO</button>
     </form>
+
+    <h2>Todo</h2>
     <ul>
-{todos_html}    </ul>
+{pending_html}    </ul>
+
+    <h2>Done</h2>
+    <ul>
+{done_html}    </ul>
+
     <form action="/break" method="POST" style="margin-top: 20px;">
         <button type="submit" style="background-color: #d9534f; color: white; border: none; padding: 8px 14px; cursor: pointer;">Break app</button>
     </form>
+
+    <script>
+        const TODOS_ENDPOINT = {todos_endpoint_js};
+        async function markDone(id) {{
+            const res = await fetch(`${{TODOS_ENDPOINT}}/${{id}}`, {{
+                method: "PUT",
+                headers: {{ "Content-Type": "application/json" }},
+                body: JSON.stringify({{ done: true }})
+            }});
+            if (res.ok) {{
+                window.location.reload();
+            }}
+        }}
+    </script>
 </body>
 </html>
 """
