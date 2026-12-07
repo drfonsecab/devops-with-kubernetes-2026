@@ -37,12 +37,14 @@ En el ejercicio **5.7**, `ping_pong` se despliega como un **Knative Service** (`
 - La imagen local `ko.local/ping-pong:5.7` aprovecha `registries-skipping-tag-resolving` en `knative-serving` para funcionar en `k3d` sin resolución remota de digests.
 - `log_output` consume el servicio mediante su **FQDN completo** (`http://pingpong.exercises.svc.cluster.local/pings`), disparando automáticamente el *cold start* desde `0` pods y conservando el contador en PostgreSQL.
 
-## Enrutamiento con Gateway API + Envoy Gateway (Ejercicio 3.3)
-En el ejercicio **3.3**, se reemplaza el antiguo `Ingress` por **Gateway API** en `exercises`:
-- `manifests/service.yaml`: `Service` `ClusterIP` `ping-pong-svc` en puerto `80` (`targetPort: 3000`).
-- `manifests/deployment.yaml`: `Deployment` `ping-pong-dep` (`ping-pong:3.3`, `readinessProbe` en `/healthz`).
-- `manifests/httproute.yaml`: `HTTPRoute` `ping-pong-route` apuntando a `exercises-gateway` (`PathPrefix: /pingpong` -> `ping-pong-svc:80`).
+## Enrutamiento con Gateway API + Envoy Gateway (Ejercicios 3.3 y 3.4)
+- **Ejercicio 3.3 (*To the Gateway*):** Se reemplaza el antiguo `Ingress` por **Gateway API** en `exercises` (`ping-pong-svc` en puerto `80`, `Deployment` `ping-pong-dep` y `HTTPRoute` `ping-pong-route` enlazado a `exercises-gateway`).
+- **Ejercicio 3.4 (*Rewritten routing*):** Se desacopla `ping_pong` del prefijo `/pingpong`:
+  - `app.py` (`ping-pong:3.4`) responde al incremento del contador exclusivamente en `GET /` (manteniendo `/pings` y `/healthz`), devolviendo `404 Not Found` si se consulta `/pingpong` directamente al pod/service.
+  - `manifests/httproute.yaml` aplica el filtro `URLRewrite` (`ReplacePrefixMatch: /`) sobre `PathPrefix: /pingpong`, reescribiendo las peticiones externas hacia `GET /` en `ping-pong-svc:80`.
 ```bash
+docker build -t ping-pong:3.4 .
+k3d image import ping-pong:3.4 -c gateway-api
 kubectl apply -f manifests/postgres-secret.yaml -f manifests/postgres-statefulset.yaml \
   -f manifests/configmap.yaml -f manifests/deployment.yaml -f manifests/service.yaml -f manifests/httproute.yaml
 curl -i http://localhost:8081/pingpong

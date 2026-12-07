@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: ping-pong
-          image: ping-pong:3.3
+          image: ping-pong:3.4
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

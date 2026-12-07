@@ -124,7 +124,7 @@ class PingPongHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"Database error\n")
             return
 
-        if path in ("/pingpong", "/"):
+        if path == "/":
             try:
                 current = increment_and_get_count()
                 body = f"pong {current}\n".encode("utf-8")
