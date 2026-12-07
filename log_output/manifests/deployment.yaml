@@ -42,7 +42,7 @@ spec:
             - name: INFORMATION_FILE_PATH
               value: "/etc/config/information.txt"
             - name: PING_PONG_URL
-              value: "http://ping-pong-svc:2345/pings"
+              value: "http://ping-pong-svc/pings"
             - name: MESSAGE
               valueFrom:
                 configMapKeyRef:

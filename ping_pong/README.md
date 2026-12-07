@@ -36,3 +36,14 @@ En el ejercicio **5.7**, `ping_pong` se despliega como un **Knative Service** (`
 - `app.py` lee `PORT` con valor por defecto `8080` (inyectado automáticamente por Knative) y conserva la persistencia del contador en PostgreSQL (`ping-pong-postgres-stset`).
 - La imagen local `ko.local/ping-pong:5.7` aprovecha `registries-skipping-tag-resolving` en `knative-serving` para funcionar en `k3d` sin resolución remota de digests.
 - `log_output` consume el servicio mediante su **FQDN completo** (`http://pingpong.exercises.svc.cluster.local/pings`), disparando automáticamente el *cold start* desde `0` pods y conservando el contador en PostgreSQL.
+
+## Enrutamiento con Gateway API + Envoy Gateway (Ejercicio 3.3)
+En el ejercicio **3.3**, se reemplaza el antiguo `Ingress` por **Gateway API** en `exercises`:
+- `manifests/service.yaml`: `Service` `ClusterIP` `ping-pong-svc` en puerto `80` (`targetPort: 3000`).
+- `manifests/deployment.yaml`: `Deployment` `ping-pong-dep` (`ping-pong:3.3`, `readinessProbe` en `/healthz`).
+- `manifests/httproute.yaml`: `HTTPRoute` `ping-pong-route` apuntando a `exercises-gateway` (`PathPrefix: /pingpong` -> `ping-pong-svc:80`).
+```bash
+kubectl apply -f manifests/postgres-secret.yaml -f manifests/postgres-statefulset.yaml \
+  -f manifests/configmap.yaml -f manifests/deployment.yaml -f manifests/service.yaml -f manifests/httproute.yaml
+curl -i http://localhost:8081/pingpong
+```

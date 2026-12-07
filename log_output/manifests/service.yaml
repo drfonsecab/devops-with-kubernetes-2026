@@ -8,5 +8,5 @@ spec:
   selector:
     app: log-output
   ports:
-    - port: 2345
+    - port: 80
       targetPort: 3000

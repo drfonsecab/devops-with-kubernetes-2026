@@ -124,7 +124,7 @@ Cada vez que se complete un ejercicio:
 | :---: | :--- | :--- | :--- | :---: |
 | **3.1** | Cloud deployment (GKE) | /log_output & /ping_pong | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.1/log_output) | ⏳ Pendiente |
 | **3.2** | Automated deployment for project | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.2/todo_app) | ⏳ Pendiente |
-| **3.3** | Dynamic environments (Branch namespaces) | Manifiestos / CI | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.3/) | ⏳ Pendiente |
+| **3.3** | To the Gateway (Gateway API + Envoy Gateway) | /log_output & /ping_pong | [Solución (Tag 3.3)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.3/log_output) | ✅ Completado |
 | **3.4** | Automated cleanup of namespaces | CI/CD | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.4/) | ⏳ Pendiente |
 | **3.5** | DBaaS vs DIY Comparison | Documentación | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.5/) | ⏳ Pendiente |
 | **3.6** | Resource limits & requests | /log_output / /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/3.6/todo_app) | ⏳ Pendiente |
