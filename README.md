@@ -141,7 +141,7 @@ Cada vez que se complete un ejercicio:
 | :---: | :--- | :--- | :--- | :---: |
 | **4.1** | Readiness probe | /log_output & /ping_pong | [Solución (Tag 4.1)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.1/log_output) | ✅ Completado |
 | **4.2** | The project, step 21 (Probes & Break button) | /todo_app & /todo_backend | [Solución (Tag 4.2)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.2/todo_app) | ✅ Completado |
-| **4.3** | Prometheus & monitoring | Monitoreo | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.3/) | ⏳ Pendiente |
+| **4.3** | Prometheus (`kube_pod_info` PromQL) | /monitoring | [Solución (Tag 4.3)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.3/monitoring) | ✅ Completado |
 | **4.4** | Progressive delivery (Canary) | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.4/todo_app) | ⏳ Pendiente |
 | **4.5** | Project v1.3 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.5/todo_app) | ⏳ Pendiente |
 | **4.6** | Event-driven architecture (NATS) | Microservicios | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.6/) | ⏳ Pendiente |

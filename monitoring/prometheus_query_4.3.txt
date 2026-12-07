@@ -1,0 +1,11 @@
+# Exercise 4.3: Prometheus PromQL query for pods created by StatefulSet
+
+# Query verified against our cluster (namespace "monitoring", where Loki StatefulSets run):
+count(kube_pod_info{created_by_kind="StatefulSet", namespace="monitoring"})
+
+# Literal course prompt equivalent (when Prometheus/Loki is installed in namespace "prometheus"):
+count(kube_pod_info{created_by_kind="StatefulSet", namespace="prometheus"})
+
+# Verified Prometheus HTTP API response (/api/v1/query):
+# {"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796604231.887,"3"]}]}}
+# Matching pods: loki-0, loki-chunks-cache-0, loki-results-cache-0
