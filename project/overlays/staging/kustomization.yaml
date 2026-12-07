@@ -2,52 +2,52 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: staging
 resources:
-  - ../../base
+- ../../base
 images:
-  - name: PROJECT/TODO_APP
-    newName: drfonsecab2808/dwk-todo-app
-    newTag: a5c491f6562f676c4fe94875a47bec63adad8418
-  - name: PROJECT/TODO_BACKEND
-    newName: drfonsecab2808/dwk-todo-backend
-    newTag: a5c491f6562f676c4fe94875a47bec63adad8418
-  - name: PROJECT/BROADCASTER
-    newName: drfonsecab2808/dwk-broadcaster
-    newTag: a5c491f6562f676c4fe94875a47bec63adad8418
+- name: PROJECT/BROADCASTER
+  newName: drfonsecab2808/dwk-broadcaster
+  newTag: 44c6332204a81c8e126e8f7f2fda6113c9d50c13
+- name: PROJECT/TODO_APP
+  newName: drfonsecab2808/dwk-todo-app
+  newTag: 44c6332204a81c8e126e8f7f2fda6113c9d50c13
+- name: PROJECT/TODO_BACKEND
+  newName: drfonsecab2808/dwk-todo-backend
+  newTag: 44c6332204a81c8e126e8f7f2fda6113c9d50c13
 patches:
-  - patch: |-
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: broadcaster-config
-      data:
-        BROADCAST_ENABLED: "false"
-        NATS_SUBJECT: "todos.events.staging"
-        NATS_QUEUE_GROUP: "broadcaster-staging-queue"
-  - patch: |-
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: todo-backend-config
-      data:
-        NATS_SUBJECT: "todos.events.staging"
-  - patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: broadcaster-dep
-      spec:
-        replicas: 2
-  - target:
-      kind: Ingress
-      name: todo-app-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: staging.local
-  - target:
-      kind: Ingress
-      name: todo-backend-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: staging.local
+- patch: |-
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: broadcaster-config
+    data:
+      BROADCAST_ENABLED: "false"
+      NATS_SUBJECT: "todos.events.staging"
+      NATS_QUEUE_GROUP: "broadcaster-staging-queue"
+- patch: |-
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: todo-backend-config
+    data:
+      NATS_SUBJECT: "todos.events.staging"
+- patch: |-
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: broadcaster-dep
+    spec:
+      replicas: 2
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: staging.local
+  target:
+    kind: Ingress
+    name: todo-app-ingress
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: staging.local
+  target:
+    kind: Ingress
+    name: todo-backend-ingress
