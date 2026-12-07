@@ -87,7 +87,7 @@ class LogReaderHandler(BaseHTTPRequestHandler):
 def main():
     port = int(os.environ["PORT"])
     server = ThreadingHTTPServer(("", port), LogReaderHandler)
-    print(f"Log reader HTTP server started on port {port} (connecting to {PING_PONG_URL})", flush=True)
+    print(f"Log reader HTTP server (GitOps 4.7) started on port {port} (connecting to {PING_PONG_URL})", flush=True)
     server.serve_forever()
 
 

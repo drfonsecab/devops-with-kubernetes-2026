@@ -1,0 +1,53 @@
+name: Release log_output (GitOps)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "log_output/reader/**"
+      - "log_output/writer/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-publish-kustomize:
+    name: Build, Push and Update log_output Kustomization
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push log-writer image
+        run: |
+          docker build -t "${{ secrets.DOCKERHUB_USERNAME }}/dwk-log-writer:${{ github.sha }}" ./log_output/writer
+          docker push "${{ secrets.DOCKERHUB_USERNAME }}/dwk-log-writer:${{ github.sha }}"
+
+      - name: Build and push log-reader image
+        run: |
+          docker build -t "${{ secrets.DOCKERHUB_USERNAME }}/dwk-log-reader:${{ github.sha }}" ./log_output/reader
+          docker push "${{ secrets.DOCKERHUB_USERNAME }}/dwk-log-reader:${{ github.sha }}"
+
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v3
+
+      - name: Update Kustomization image tags
+        working-directory: log_output/manifests
+        run: |
+          kustomize edit set image "PROJECT/LOG_WRITER=${{ secrets.DOCKERHUB_USERNAME }}/dwk-log-writer:${{ github.sha }}"
+          kustomize edit set image "PROJECT/LOG_READER=${{ secrets.DOCKERHUB_USERNAME }}/dwk-log-reader:${{ github.sha }}"
+
+      - name: Commit updated kustomization.yaml
+        uses: EndBug/add-and-commit@v11
+        with:
+          add: "log_output/manifests/kustomization.yaml"
+          message: "Release log_output ${{ github.sha }} [skip ci]"
+          default_author: github_actions
