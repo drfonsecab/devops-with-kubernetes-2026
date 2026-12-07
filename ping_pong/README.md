@@ -1,31 +1,32 @@
 # Ping-Pong Application
 
-Aplicación contadora de peticiones HTTP con persistencia en PostgreSQL y `readinessProbe` desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
+Aplicación contadora de peticiones HTTP con persistencia en PostgreSQL, `readinessProbe` y despliegue progresivo **Canary con Argo Rollouts + `AnalysisTemplate`** desarrollada para el curso **DevOps with Kubernetes 2026**, desplegada en el namespace `exercises`.
 
-## Funcionamiento
-- Arranca de forma no bloqueante (sin `CrashLoopBackOff` si PostgreSQL aún no está disponible) e inicializa la tabla `counter (id INT PRIMARY KEY, count INT NOT NULL)` de forma perezosa.
-- `GET /healthz`: Ejecuta `SELECT 1` contra PostgreSQL. Devuelve `200 OK` (`{"status": "ok"}`) solo cuando la BD responde y `500 Internal Server Error` (`{"status": "unhealthy"}`) si no hay conexión.
-- `GET /pingpong`: Incrementa de forma atómica el contador en PostgreSQL y responde `pong <count>`.
-- `GET /pings`: Lee y devuelve el contador actual desde PostgreSQL (consumido por `log_output`).
-
-## Probes y Manifiestos (Namespace `exercises`)
-- **`readinessProbe`** en `manifests/deployment.yaml`: `httpGet` a `/healthz` en el puerto `3000` (`initialDelaySeconds: 5`, `periodSeconds: 5`). Sin PostgreSQL, el pod pasa automáticamente a `0/1 Running` con `0` reinicios y vuelve a `1/1 Running` al restaurar la BD.
-
-## Construcción e Importación de Imagen (k3d)
+## Instalación de Argo Rollouts
 ```bash
-docker build -t ping-pong:4.1 .
-k3d image import ping-pong:4.1 -c k3s-default
+kubectl create namespace argo-rollouts
+kubectl apply --server-side --force-conflicts -n argo-rollouts \
+  -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+kubectl rollout status deployment/argo-rollouts -n argo-rollouts
 ```
 
-## Despliegue y Prueba de Readiness (Namespace `exercises`)
+## Estrategia Canary y `AnalysisTemplate` (Ejercicio 4.4)
+- **`manifests/rollout.yaml`**: Reemplaza el antiguo `Deployment` por un `Rollout` (`ping-pong-dep`, `replicas: 2`) con estrategia `canary`:
+  1. `setWeight: 50`
+  2. `analysis` referenciando `templateName: cpu-usage-rate`
+- **`manifests/analysistemplate.yaml`**: Consulta a Prometheus (`http://prom-prometheus-server.monitoring.svc.cluster.local:80`) la suma de la tasa de uso de CPU en una ventana de 5 minutos para todos los contenedores en `exercises`:
+  ```promql
+  sum(rate(container_cpu_usage_seconds_total{namespace="exercises", container!=""}[5m]))
+  ```
+  Con condición `successCondition: result[0] < 0.5` (`initialDelay: 30s`, `interval: 10s`, `count: 2`, `failureLimit: 0`).
+
+### Evidencia de Pruebas (Rollback y Promoción)
+- **Fase A (umbral bajo `result[0] < 0.00001`):** `AnalysisRun` `ping-pong-dep-66dd8ff9cf-2-1` midió `[0.02317]` cores -> **`Failed`** -> `Rollout` abortado (`RolloutAborted`) y revertido automáticamente a la revisión estable.
+- **Fase B (umbral normal `result[0] < 0.5`):** `AnalysisRun` `ping-pong-dep-5f9bb9bcbf-3-1` midió `[0.00883]` cores -> **`Successful`** -> `Rollout` promovido a **`Healthy`** (`2/2` disponibles).
+
+## Despliegue y Verificación (Namespace `exercises`)
 ```bash
 kubectl apply -f manifests/
-kubectl get po -n exercises
-
-# Prueba sin BD -> con BD
-kubectl delete statefulset ping-pong-postgres-stset -n exercises
-kubectl get po -n exercises   # ping-pong-dep: 0/1 Running, log-output-dep: 1/2 Running
-
-kubectl apply -f manifests/postgres-statefulset.yaml
-kubectl get po -n exercises   # ping-pong-dep: 1/1 Running, log-output-dep: 2/2 Running
+kubectl get rollout,analysisrun,po -n exercises
+curl http://localhost:8081/pingpong
 ```

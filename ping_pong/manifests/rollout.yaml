@@ -1,12 +1,12 @@
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: ping-pong-dep
   namespace: exercises
   labels:
     app: ping-pong
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: ping-pong
@@ -19,6 +19,9 @@ spec:
         - name: ping-pong
           image: ping-pong:4.1
           imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLLOUT_VERSION
+              value: "4.4"
           envFrom:
             - configMapRef:
                 name: ping-pong-config
@@ -32,3 +35,10 @@ spec:
             httpGet:
               path: /healthz
               port: 3000
+  strategy:
+    canary:
+      steps:
+        - setWeight: 50
+        - analysis:
+            templates:
+              - templateName: cpu-usage-rate
