@@ -159,7 +159,7 @@ Cada vez que se complete un ejercicio:
 | Ejercicio | Descripción / Tema | Aplicación | Enlace a Release / Tag | Estado |
 | :---: | :--- | :--- | :--- | :---: |
 | **5.1** | DIY CRD & Controller (`DummySite`) | /dummysite | [Solución (Tag 5.1)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.1/dummysite) | ✅ Completado |
-| **5.2** | Project v2.1 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.2/todo_app) | ⏳ Pendiente |
+| **5.2** | Getting started with Istio service mesh (Ambient + Kiali) | /service_mesh | [Solución (Tag 5.2)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.2/service_mesh) | ✅ Completado |
 | **5.3** | Service mesh | Malla de servicios | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.3/) | ⏳ Pendiente |
 | **5.4** | Project v2.2 | /todo_app | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.4/todo_app) | ⏳ Pendiente |
 | **5.5** | Custom Resource Definitions (CRDs) | Controladores / CRD | [Pendiente](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/5.5/) | ⏳ Pendiente |
