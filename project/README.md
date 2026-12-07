@@ -85,3 +85,28 @@ Análisis comparativo entre delegar la base de datos a un servicio administrado 
 - **DBaaS — Pros:** mínimo esfuerzo inicial, alta disponibilidad y PITR listos para producción, menor riesgo de pérdida de datos y menos carga operativa. **Contras:** mayor costo fijo mensual, *vendor lock-in* parcial y menor control sobre extensiones o parámetros avanzados del kernel/motor.
 - **DIY — Pros:** costo de infraestructura casi nulo en clústeres pequeños, portabilidad total entre nubes y entornos locales (`k3d`), control completo sobre configuración y versiones. **Contras:** alta responsabilidad operativa, riesgo elevado ante errores humanos en backups/upgrades y mayor complejidad para lograr HA y PITR reales.
 - **Recomendación:** Usar **DIY en Kubernetes** para desarrollo local (`k3d`), pruebas, entornos efímeros/staging y proyectos de aprendizaje donde minimizar costos y maximizar portabilidad es prioritario. Para **producción con datos críticos de negocio**, elegir **DBaaS (Google Cloud SQL / RDS / Cloud SQL)** salvo que existan requisitos estrictos de portabilidad multi-cloud, cumplimiento regulatorio o un equipo SRE dedicado que opere un Kubernetes Operator maduro (como CloudNativePG).
+
+---
+
+## Resource `requests` y `limits` (Ejercicio 3.11)
+
+Todos los workloads del proyecto definen `resources.requests` y `resources.limits` sensatos de CPU y memoria tanto en los manifiestos del repositorio principal (`todo_app/manifests/`, `todo_backend/manifests/`, `broadcaster/manifests/`) como en `base/` del repositorio de configuración GitOps (`drfonsecab/devops-with-kubernetes-2026-config`):
+
+| Workload | Contenedor | `requests.cpu` | `requests.memory` | `limits.cpu` | `limits.memory` |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `todo-app-dep` | `todo-app` | `50m` | `64Mi` | `200m` | `256Mi` |
+| `todo-backend-dep` | `todo-backend` | `50m` | `64Mi` | `250m` | `256Mi` |
+| `broadcaster-dep` | `broadcaster` | `25m` | `48Mi` | `150m` | `192Mi` |
+| `todo-postgres-stset` | `postgres` | `100m` | `128Mi` | `500m` | `512Mi` |
+| `wiki-todo-cronjob` | `wiki-todo-generator` | `25m` | `32Mi` | `100m` | `128Mi` |
+
+### Verificación en vivo (`kubectl top pods -n staging` en `k3d`)
+```text
+NAME                                CPU(cores)   MEMORY(bytes)
+broadcaster-dep-9767998fb-q9fr9     1m           24Mi
+broadcaster-dep-9767998fb-spm4k     1m           23Mi
+todo-app-dep-6b695d9c56-8h9zr       1m           16Mi
+todo-backend-dep-67db657f64-kkx9c   5m           18Mi
+todo-postgres-stset-0               5m           30Mi
+```
+Todos los pods operan en `1/1 Running` (`0` reinicios), sin `OOMKilled` ni throttling excesivo y con amplio margen frente a sus límites configurados.

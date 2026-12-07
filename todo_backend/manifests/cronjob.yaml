@@ -13,6 +13,13 @@ spec:
           containers:
             - name: wiki-todo-generator
               image: curlimages/curl:latest
+              resources:
+                requests:
+                  cpu: "25m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "128Mi"
               env:
                 - name: TODO_BACKEND_URL
                   valueFrom:

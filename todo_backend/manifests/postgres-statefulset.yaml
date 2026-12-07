@@ -46,6 +46,13 @@ spec:
           envFrom:
             - secretRef:
                 name: todo-db-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
           volumeMounts:
             - name: todo-postgres-data
               mountPath: /var/lib/postgresql/data

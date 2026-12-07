@@ -22,3 +22,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: broadcaster-config
+          resources:
+            requests:
+              cpu: "25m"
+              memory: "48Mi"
+            limits:
+              cpu: "150m"
+              memory: "192Mi"
