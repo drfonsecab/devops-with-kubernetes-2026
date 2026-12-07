@@ -283,7 +283,7 @@ class TodoHandler(BaseHTTPRequestHandler):
 
 def main():
     server = ThreadingHTTPServer(("", PORT), TodoHandler)
-    print(f"Server started in port {PORT} (Backend at {TODO_BACKEND_URL})", flush=True)
+    print(f"Server started in port {PORT} (GitOps 4.8, Backend at {TODO_BACKEND_URL})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

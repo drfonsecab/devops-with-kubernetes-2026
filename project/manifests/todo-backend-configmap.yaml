@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-backend-config
+  namespace: project
+data:
+  PORT: "3000"
+  TODOS_ENDPOINT: "/todos"
+  TODO_MAX_LENGTH: "140"
+  POSTGRES_HOST: "todo-postgres-svc"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "todos"
+  WIKI_RANDOM_URL: "https://en.wikipedia.org/wiki/Special:Random"
+  NATS_URL: "nats://my-nats.nats.svc.cluster.local:4222"
+  NATS_SUBJECT: "todos.events"
