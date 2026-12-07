@@ -1,24 +1,57 @@
-# Project GitOps (ArgoCD + Kustomize + GitHub Actions)
+# Project GitOps — Staging & Production (ArgoCD + Kustomize + GitHub Actions)
 
-Configuración unificada de **GitOps** para el proyecto completo (`todo_app`, `todo_backend`, `broadcaster`, PostgreSQL `StatefulSet` y `CronJob` de Wikipedia) en el namespace `project` (Ejercicio 4.8).
+Configuración **GitOps** multi-entorno para el proyecto completo (`todo_app`, `todo_backend`, `broadcaster`, PostgreSQL `StatefulSet` y `CronJob` de Wikipedia) con **Kustomize** (`base` + `overlays/staging` + `overlays/production`) y **ArgoCD** (Ejercicio 4.9).
 
-## Estructura Unificada
-- **`manifests/kustomization.yaml`**: Consolida todos los manifiestos *namespace-scoped* del proyecto dentro de una sola raíz compatible con ArgoCD/Kustomize (sin referencias `../`) y mapea los placeholders `PROJECT/TODO_APP`, `PROJECT/TODO_BACKEND` y `PROJECT/BROADCASTER`.
-- **Recursos preservados fuera de pruning:** `todo-db-secret` (credenciales), `StorageClass` (`todo-pv-sc`) y `PersistentVolume` (`todo-pv`, *cluster-scoped*) permanecen gestionados de forma independiente en el clúster para que `prune: true` de ArgoCD nunca elimine secretos ni datos persistentes.
-- **`.github/workflows/project-gitops.yaml`**: Ante cada push a `main` en `todo_app/**`, `todo_backend/**` o `broadcaster/**` (excluyendo `README.md`):
-  1. Construye y publica en Docker Hub `dwk-todo-app:<GITHUB_SHA>`, `dwk-todo-backend:<GITHUB_SHA>` y `dwk-broadcaster:<GITHUB_SHA>`.
-  2. Actualiza `project/manifests/kustomization.yaml` con `kustomize edit set image`.
-  3. Hace commit y push automático con `[skip ci]`.
-- **`../argocd/project-app.yaml`**: `Application` de ArgoCD apuntando a `project/manifests` en la rama `main` con `prune: true` y `selfHeal: true`.
+## Arquitectura Multi-Entorno (Kustomize Overlays)
+- **`base/`**: Manifiestos comunes sin `namespace:` fijo, usando almacenamiento dinámico (`storageClassName: local-path`) para `todo-pvc` y `todo-postgres-stset`, y placeholders `PROJECT/TODO_APP`, `PROJECT/TODO_BACKEND` y `PROJECT/BROADCASTER`.
+- **`overlays/staging/`** (`namespace: staging`):
+  - Ingresses parcheados con `host: staging.local` para evitar colisiones en Traefik (`localhost:8081`).
+  - `broadcaster-config` parcheado con `BROADCAST_ENABLED: "false"` (modo **log-only**, registra el payload sin enviar peticiones HTTP externas), `NATS_SUBJECT: "todos.events.staging"` y `NATS_QUEUE_GROUP: "broadcaster-staging-queue"`.
+  - `broadcaster-dep` ajustado a 2 réplicas para optimizar recursos locales.
+  - **Sin** `CronJob` de respaldo de base de datos.
+- **`overlays/production/`** (`namespace: production`):
+  - Ingresses parcheados con `host: production.local`.
+  - `broadcaster-config` con `BROADCAST_ENABLED: "true"` (envío HTTP activo hacia `EXTERNAL_URL`), `NATS_SUBJECT: "todos.events.production"` y `NATS_QUEUE_GROUP: "broadcaster-production-queue"`, heredando las 6 réplicas base.
+  - Incluye **`db-backup-cronjob.yaml`** (exclusivo de `production`): `PVC` dinámico (`todo-db-backup-pvc`) + `CronJob` diario (`0 2 * * *`) con `postgres:16-alpine` que ejecuta `pg_dump` contra `todo-postgres-svc`.
+- **Secretos fuera de ArgoCD:** `todo-db-secret` NO forma parte de `base/` ni de `overlays/`; se aplica manualmente en `staging` y `production` para evitar exponer credenciales en Git o perderlas por `prune: true`.
 
-## Despliegue y Validación
+## Pipelines GitOps (GitHub Actions + ArgoCD)
+- **Staging (`.github/workflows/project-staging.yaml`):**
+  - Se dispara en cada push a `main` que modifique `todo_app/**`, `todo_backend/**` o `broadcaster/**` (excluyendo `README.md`).
+  - Construye y publica `dwk-todo-app:<GITHUB_SHA>`, `dwk-todo-backend:<GITHUB_SHA>` y `dwk-broadcaster:<GITHUB_SHA>` en Docker Hub y actualiza `project/overlays/staging/kustomization.yaml`.
+  - Sincronizado automáticamente por `../argocd/project-staging-app.yaml` (`prune: true`, `selfHeal: true`).
+- **Production (`.github/workflows/project-production.yaml`):**
+  - Se dispara ante cada push de tag con prefijo `v*` (ej. `v1.0.0`, evitando colisiones con tags académicos `4.9`/`4.10`).
+  - Construye y publica las 3 imágenes etiquetadas con `<TAG>` (`$GITHUB_REF_NAME`), hace checkout explícito de `main` (evitando *detached HEAD*) y actualiza `project/overlays/production/kustomization.yaml`.
+  - Sincronizado automáticamente por `../argocd/project-production-app.yaml` (`prune: true`, `selfHeal: true`).
+
+## Despliegue y Validación Local (`k3d`)
 ```bash
-# Validar manifiestos Kustomize localmente
-kubectl kustomize manifests/
+# 1. Crear namespaces y aplicar secretos fuera de ArgoCD
+kubectl create namespace staging
+kubectl create namespace production
+kubectl create secret generic todo-db-secret -n staging \
+  --from-literal=POSTGRES_USER=postgres --from-literal=POSTGRES_PASSWORD=todo-dev-password
+kubectl create secret generic todo-db-secret -n production \
+  --from-literal=POSTGRES_USER=postgres --from-literal=POSTGRES_PASSWORD=todo-dev-password
 
-# Registrar la aplicación en ArgoCD
-kubectl apply -f ../argocd/project-app.yaml
+# 2. Validar overlays localmente
+kubectl kustomize overlays/staging
+kubectl kustomize overlays/production
+
+# 3. Registrar aplicaciones en ArgoCD
+kubectl apply -f ../argocd/project-staging-app.yaml
+kubectl apply -f ../argocd/project-production-app.yaml
 kubectl get applications -n argocd
+
+# 4. Probar ambos entornos vía Host header (Traefik en puerto 8081)
+curl -H "Host: staging.local" http://localhost:8081/todos
+curl -H "Host: production.local" http://localhost:8081/todos
+
+# 5. Validar CronJobs por entorno y ejecutar backup manual en production
+kubectl get cronjob -n staging
+kubectl get cronjob -n production
+kubectl create job --from=cronjob/todo-db-backup-cronjob test-db-backup -n production
 ```
 
 ## Acceso Local a la UI de ArgoCD (`k3d`)

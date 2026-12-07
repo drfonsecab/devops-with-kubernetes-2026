@@ -1,45 +1,38 @@
-# Broadcaster Service (NATS Queue Groups -> Generic Webhook)
+# Broadcaster Service (NATS Queue Groups -> Generic Webhook / Log-Only Mode)
 
-Microservicio asíncrono suscriptor de eventos NATS desarrollado para **DevOps with Kubernetes 2026** (Ejercicio 4.6), desplegado con **6 réplicas** en el namespace `project`.
+Microservicio asíncrono suscriptor de eventos NATS desarrollado para **DevOps with Kubernetes 2026** (Ejercicios 4.6 y 4.9), desplegado mediante Kustomize en `staging` (2 réplicas en modo *log-only*) y `production` (6 réplicas con envío HTTP externo).
 
 ## Arquitectura con NATS Queue Groups
 - **NATS** instalado vía Helm en el namespace `nats` (`my-nats`, con `promExporter.enabled=true`).
-- `todo_backend` publica eventos JSON (`created` y `updated`) en el subject `todos.events` sobre `nats://my-nats.nats.svc.cluster.local:4222`.
-- Las **6 réplicas** de `broadcaster` se suscriben usando el mismo **Queue Group** (`queue="broadcaster-queue"`), lo que garantiza que NATS entregue cada evento a **una sola réplica** (balanceado automáticamente y con **0 duplicados**).
-- La réplica seleccionada reenvía un `HTTP POST` en formato **Generic JSON** hacia `EXTERNAL_URL`:
-  ```json
-  {
-    "user": "bot",
-    "message": "A todo was created: <content> (id=<id>, done=<done>)"
-  }
-  ```
+- `todo_backend` publica eventos JSON (`created` y `updated`) sobre `nats://my-nats.nats.svc.cluster.local:4222` en subjects aislados por entorno (`todos.events.staging` / `todos.events.production`).
+- Las réplicas de `broadcaster` comparten un **Queue Group** por entorno (`broadcaster-staging-queue` / `broadcaster-production-queue`), garantizando entrega a **una sola réplica** (0 duplicados).
+- Comportamiento controlado por `BROADCAST_ENABLED`:
+  - **`BROADCAST_ENABLED="true"` (`production`):** reenvía un `HTTP POST` en formato **Generic JSON** hacia `EXTERNAL_URL`:
+    ```json
+    {
+      "user": "bot",
+      "message": "A todo was created: <content> (id=<id>, done=<done>)"
+    }
+    ```
+  - **`BROADCAST_ENABLED="false"` (`staging`):** modo **log-only** — registra el payload completo en `stdout` (`[STAGING - LOG ONLY] Would broadcast payload: ... (EXTERNAL_URL skipped)`) sin realizar ninguna petición HTTP externa.
 
 ## Configuración (`ConfigMap: broadcaster-config`)
-Definido en `manifests/configmap.yaml` e inyectado vía `envFrom.configMapRef`:
+Definido en `project/base/broadcaster-configmap.yaml` y parcheado por entorno en `overlays/staging` y `overlays/production`:
 
-| Variable | Valor por defecto | Descripción |
+| Variable | Valor base | Descripción |
 | :--- | :--- | :--- |
 | `NATS_URL` | `nats://my-nats.nats.svc.cluster.local:4222` | Endpoint interno del servidor NATS |
-| `NATS_SUBJECT` | `todos.events` | Subject NATS de eventos de TODOs |
-| `NATS_QUEUE_GROUP` | `broadcaster-queue` | Queue Group compartido entre las 6 réplicas |
-| `EXTERNAL_URL` | `https://webhook.site/replace-with-your-webhook-id` | URL del webhook genérico externo (o receptor de pruebas interno) |
+| `NATS_SUBJECT` | `todos.events` | Subject NATS (parcheado a `todos.events.staging` / `todos.events.production`) |
+| `NATS_QUEUE_GROUP` | `broadcaster-queue` | Queue Group compartido entre réplicas del entorno |
+| `EXTERNAL_URL` | `https://webhook.site/replace-with-your-webhook-id` | URL del webhook genérico externo |
 | `BOT_USER` | `bot` | Campo `"user"` del payload Generic |
+| `BROADCAST_ENABLED` | `"true"` | `"false"` en `staging` (solo logs); `"true"` en `production` (envío HTTP) |
 
-## Instalación de NATS y Despliegue (k3d)
+## Verificación en `staging` y `production`
 ```bash
-# 1. Instalar NATS con Helm
-helm repo add nats https://nats-io.github.io/k8s/helm/charts/
-helm repo update
-helm upgrade --install my-nats nats/nats \
-  --namespace nats --create-namespace \
-  --set promExporter.enabled=true
+# Ver logs en modo log-only en staging
+kubectl logs -n staging -l app=broadcaster --prefix=true
 
-# 2. Construir e importar broadcaster:4.6
-docker build -t broadcaster:4.6 .
-k3d image import broadcaster:4.6 -c k3s-default
-
-# 3. Desplegar 6 réplicas en project
-kubectl apply -f manifests/
-kubectl get pods -n project -l app=broadcaster
-kubectl logs -n project -l app=broadcaster --prefix=true
+# Ver réplicas activas en production
+kubectl get pods -n production -l app=broadcaster
 ```

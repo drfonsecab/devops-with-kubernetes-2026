@@ -147,6 +147,7 @@ Cada vez que se complete un ejercicio:
 | **4.6** | The project, step 23 (NATS & Broadcaster Queue Groups) | /broadcaster & /todo_backend | [Solución (Tag 4.6)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.6/broadcaster) | ✅ Completado |
 | **4.7** | Baby steps to GitOps (ArgoCD + Kustomize + GHA) | /log_output & /argocd | [Solución (Tag 4.7)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.7/log_output) | ✅ Completado |
 | **4.8** | The project, step 24 (Full-project GitOps with ArgoCD) | /project & /argocd | [Solución (Tag 4.8)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.8/project) | ✅ Completado |
+| **4.9** | The project, step 25 (`staging` & `production` Kustomize overlays) | /project & /broadcaster | [Solución (Tag 4.9)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.9/project) | ✅ Completado |
 
 ---
 
