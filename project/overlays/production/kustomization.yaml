@@ -2,46 +2,46 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: production
 resources:
-  - ../../base
-  - db-backup-cronjob.yaml
+- ../../base
+- db-backup-cronjob.yaml
 images:
-  - name: PROJECT/TODO_APP
-    newName: drfonsecab2808/dwk-todo-app
-    newTag: a5c491f6562f676c4fe94875a47bec63adad8418
-  - name: PROJECT/TODO_BACKEND
-    newName: drfonsecab2808/dwk-todo-backend
-    newTag: a5c491f6562f676c4fe94875a47bec63adad8418
-  - name: PROJECT/BROADCASTER
-    newName: drfonsecab2808/dwk-broadcaster
-    newTag: a5c491f6562f676c4fe94875a47bec63adad8418
+- name: PROJECT/BROADCASTER
+  newName: drfonsecab2808/dwk-broadcaster
+  newTag: v1.0.0
+- name: PROJECT/TODO_APP
+  newName: drfonsecab2808/dwk-todo-app
+  newTag: v1.0.0
+- name: PROJECT/TODO_BACKEND
+  newName: drfonsecab2808/dwk-todo-backend
+  newTag: v1.0.0
 patches:
-  - patch: |-
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: broadcaster-config
-      data:
-        BROADCAST_ENABLED: "true"
-        NATS_SUBJECT: "todos.events.production"
-        NATS_QUEUE_GROUP: "broadcaster-production-queue"
-  - patch: |-
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: todo-backend-config
-      data:
-        NATS_SUBJECT: "todos.events.production"
-  - target:
-      kind: Ingress
-      name: todo-app-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: production.local
-  - target:
-      kind: Ingress
-      name: todo-backend-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: production.local
+- patch: |-
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: broadcaster-config
+    data:
+      BROADCAST_ENABLED: "true"
+      NATS_SUBJECT: "todos.events.production"
+      NATS_QUEUE_GROUP: "broadcaster-production-queue"
+- patch: |-
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: todo-backend-config
+    data:
+      NATS_SUBJECT: "todos.events.production"
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: production.local
+  target:
+    kind: Ingress
+    name: todo-app-ingress
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: production.local
+  target:
+    kind: Ingress
+    name: todo-backend-ingress
