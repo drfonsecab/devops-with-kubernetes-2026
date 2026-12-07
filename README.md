@@ -148,6 +148,9 @@ Cada vez que se complete un ejercicio:
 | **4.7** | Baby steps to GitOps (ArgoCD + Kustomize + GHA) | /log_output & /argocd | [Solución (Tag 4.7)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.7/log_output) | ✅ Completado |
 | **4.8** | The project, step 24 (Full-project GitOps with ArgoCD) | /project & /argocd | [Solución (Tag 4.8)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.8/project) | ✅ Completado |
 | **4.9** | The project, step 25 (`staging` & `production` Kustomize overlays) | /project & /broadcaster | [Solución (Tag 4.9)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.9/project) | ✅ Completado |
+| **4.10** | The project, the grande finale (Separate code & config repos) | /project & [Config Repo](https://github.com/drfonsecab/devops-with-kubernetes-2026-config) | [Solución (Tag 4.10)](https://github.com/drfonsecab/devops-with-kubernetes-2026/tree/4.10/project) | ✅ Completado |
+
+> **Repositorio de Configuración GitOps (Ejercicio 4.10):** Todos los manifiestos Kustomize (`base/`, `overlays/staging/`, `overlays/production/`) y las definiciones de ArgoCD del proyecto se encuentran separados en **[https://github.com/drfonsecab/devops-with-kubernetes-2026-config](https://github.com/drfonsecab/devops-with-kubernetes-2026-config)**, actualizado automáticamente vía GitHub Actions + SSH Deploy Key.
 
 ---
 
