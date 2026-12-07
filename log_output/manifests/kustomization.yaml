@@ -8,7 +8,7 @@ resources:
 images:
 - name: PROJECT/LOG_READER
   newName: drfonsecab2808/dwk-log-reader
-  newTag: d18cc12c067c6df649af504bab3dd94945591d9d
+  newTag: 37c50ecf9e70d91c95d0e814415e7de9c274ef65
 - name: PROJECT/LOG_WRITER
   newName: drfonsecab2808/dwk-log-writer
-  newTag: d18cc12c067c6df649af504bab3dd94945591d9d
+  newTag: 37c50ecf9e70d91c95d0e814415e7de9c274ef65
