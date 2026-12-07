@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wikipedia-app-svc
+  namespace: default
+  labels:
+    app: wikipedia-app
+spec:
+  type: ClusterIP
+  selector:
+    app: wikipedia-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

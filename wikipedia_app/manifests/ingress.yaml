@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wikipedia-app-ingress
+  namespace: default
+  labels:
+    app: wikipedia-app
+spec:
+  rules:
+    - host: wiki.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: wikipedia-app-svc
+                port:
+                  number: 80

@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wikipedia-app-dep
+  namespace: default
+  labels:
+    app: wikipedia-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wikipedia-app
+  template:
+    metadata:
+      labels:
+        app: wikipedia-app
+    spec:
+      volumes:
+        - name: www-content
+          emptyDir: {}
+      initContainers:
+        - name: wiki-init
+          image: curlimages/curl:latest
+          env:
+            - name: INITIAL_WIKI_URL
+              value: "https://en.wikipedia.org/wiki/Kubernetes"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              echo "Downloading initial Wikipedia page: $INITIAL_WIKI_URL"
+              curl -fsSL \
+                -A "DevOpsWithKubernetesWikiApp/1.0 (https://github.com/drfonsecab/devops-with-kubernetes-2026)" \
+                "$INITIAL_WIKI_URL" \
+                -o /usr/share/nginx/html/index.html
+              echo "Saved initial /usr/share/nginx/html/index.html ($(wc -c < /usr/share/nginx/html/index.html) bytes)"
+          volumeMounts:
+            - name: www-content
+              mountPath: /usr/share/nginx/html
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          ports:
+            - name: http
+              containerPort: 80
+          volumeMounts:
+            - name: www-content
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+        - name: wiki-sidecar
+          image: curlimages/curl:latest
+          env:
+            - name: MIN_SLEEP_SECONDS
+              value: "300"
+            - name: MAX_SLEEP_SECONDS
+              value: "900"
+            - name: RANDOM_WIKI_URL
+              value: "https://en.wikipedia.org/wiki/Special:Random"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              SPAN=$((MAX_SLEEP_SECONDS - MIN_SLEEP_SECONDS + 1))
+              echo "wiki-sidecar started (random interval: ${MIN_SLEEP_SECONDS}s..${MAX_SLEEP_SECONDS}s)"
+              while true; do
+                RAND=$(od -An -tu4 -N4 /dev/urandom | tr -d ' ')
+                SLEEP_SEC=$((MIN_SLEEP_SECONDS + (RAND % SPAN)))
+                echo "Sleeping ${SLEEP_SEC}s before fetching random Wikipedia article..."
+                sleep "$SLEEP_SEC"
+                FINAL_URL=$(curl -fsSL \
+                  -A "DevOpsWithKubernetesWikiApp/1.0 (https://github.com/drfonsecab/devops-with-kubernetes-2026)" \
+                  -w '%{url_effective}' \
+                  -o /usr/share/nginx/html/index.html.tmp \
+                  "$RANDOM_WIKI_URL")
+                mv -f /usr/share/nginx/html/index.html.tmp /usr/share/nginx/html/index.html
+                BYTES=$(wc -c < /usr/share/nginx/html/index.html)
+                echo "Updated index.html atomically from $FINAL_URL ($BYTES bytes)"
+              done
+          volumeMounts:
+            - name: www-content
+              mountPath: /usr/share/nginx/html
